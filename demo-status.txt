@@ -1,0 +1,1 @@
+Catalog search v0.4 demo setup. No real catalog data included.

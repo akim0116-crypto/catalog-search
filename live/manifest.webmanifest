@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "製品カタログ検索",
+  "short_name": "カタログ検索",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f8",
+  "theme_color": "#173b57",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

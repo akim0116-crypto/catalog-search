@@ -27,9 +27,10 @@ jobs:
           SYNC_WRITE: ${{ github.event_name == 'workflow_dispatch' && inputs.apply && '1' || '0' }}
         run: |
           if [ -z "$NOTION_TOKEN" ] || [ -z "$NOTION_DATA_SOURCE_ID" ]; then
-            echo "::notice::Notion connection not configured; no changes"
-            exit 0
+            echo "::error::Notion connection not configured; no changes"
+            exit 1
           fi
+          python3 -m py_compile scripts/sync_catalog_dev.py
           python3 scripts/sync_catalog_dev.py
       - name: Commit development data only
         if: github.event_name == 'workflow_dispatch' && inputs.apply

@@ -1,4 +1,4 @@
-import json, os, pathlib, urllib.request, time
+import json, os, pathlib, urllib.request, time, re
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 path=ROOT/'dev/catalogs.js'
 old=json.loads(path.read_text(encoding='utf-8').strip().removeprefix('window.CATALOGS=').removesuffix(';'))
@@ -17,18 +17,40 @@ while True:
     for page in result['results']:
         p=page['properties']
         ident=key(''.join(t['plain_text'] for t in p['DriveファイルID']['rich_text']))
-        if ident not in ids: continue
-        if ident in rows: raise RuntimeError('Duplicate approved ID')
+        approval=p['公開可否']['select']
+        approval=approval['name'] if approval else None
+        if ident not in ids and approval!='公開可': continue
+        if not ident or ident in rows: raise RuntimeError('Missing or duplicate approved ID')
         rows[ident]=p
     if not result['has_more']: break
     cursor=result['next_cursor']
     if not cursor: raise RuntimeError('Missing cursor')
     time.sleep(.4)
-if set(rows)!=ids: raise RuntimeError('Approved IDs missing; retaining baseline')
+if not ids.issubset(rows): raise RuntimeError('Approved IDs missing; retaining baseline')
 new=[]
-for r in old:
-    p=rows[key(r['id'])]
-    out=dict(r)
+def plain(p, name, kind):
+    return ''.join(t['plain_text'] for t in p[name][kind])
+for ident in list(dict.fromkeys(key(r['id']) for r in old))+sorted(set(rows)-ids):
+    p=rows[ident]
+    approval=p['公開可否']['select']
+    approval=approval['name'] if approval else None
+    if approval in ('承認待ち','公開対象外'):
+        continue
+    title=plain(p,'カタログ名','title')
+    maker=plain(p,'メーカー','rich_text')
+    notes=plain(p,'備考','rich_text')
+    if re.search(r'架空|共有テスト|公開対象外|TEST-\\d',title+' '+maker+' '+notes,re.I):
+        if ident in ids: raise RuntimeError('Existing record flagged for review')
+        continue
+    if ident in ids:
+        out=dict(next(r for r in old if key(r['id'])==ident))
+    else:
+        if approval!='公開可': continue
+        if not re.fullmatch(r'[A-Za-z0-9_-]+',ident) or not title or not maker:
+            raise RuntimeError('Invalid new record')
+        if any(x['name']=='価格表' for x in p['資料種別']['multi_select']):
+            raise RuntimeError('New price list requires separate review')
+        out={'id':ident,'title':title,'maker':maker,'link':'https://drive.google.com/file/d/'+ident+'/view'}
     for dest,src in [('fields','製品分野'),('parts','使用部位・対象'),('kinds','資料種別')]:
         out[dest]=[x['name'] for x in p[src]['multi_select']]
     status=p['状態']['select']
@@ -38,7 +60,8 @@ for r in old:
     if not isinstance(size,int) or size<=0: raise RuntimeError('Invalid size')
     out['size']=size
     new.append(out)
-print('Validated approved rows:',len(new),'changed:',sum(a!=b for a,b in zip(old,new)))
+print('Validated approved rows:',len(new),'changed:',sum({key(r['id']):r for r in old}.get(key(r['id']))!=r for r in new),'removed:',len(ids-{key(r['id']) for r in new}))
+if len(new)<615: raise RuntimeError('Removal requires separate review')
 if os.getenv('SYNC_WRITE')=='1':
     tmp=path.with_suffix('.tmp')
     tmp.write_text('window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')

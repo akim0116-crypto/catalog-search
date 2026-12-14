@@ -1,68 +1,79 @@
-import json, os, pathlib, urllib.request, time, re
+import json, os, pathlib, urllib.request, time, re, html
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-path=ROOT/'dev/catalogs.js'
-old=json.loads(path.read_text(encoding='utf-8').strip().removeprefix('window.CATALOGS=').removesuffix(';'))
+PATH=ROOT/'dev/catalogs.js'
 def key(s): return s.replace('\\_', '_')
-ids={key(r['id']) for r in old}
-if len(ids)!=len(old) or len(old)<615: raise RuntimeError('Invalid baseline')
-token=os.environ['NOTION_TOKEN']
-source=os.environ['NOTION_DATA_SOURCE_ID']
-rows={}
-cursor=None
-while True:
-    body={'page_size':100}
-    if cursor: body['start_cursor']=cursor
-    req=urllib.request.Request('https://api.notion.com/v1/data_sources/'+source+'/query',data=json.dumps(body).encode(),headers={'Authorization':'Bearer '+token,'Notion-Version':'2025-09-03','Content-Type':'application/json'})
-    with urllib.request.urlopen(req,timeout=60) as response: result=json.load(response)
-    for page in result['results']:
+def load_old():
+    return json.loads(PATH.read_text(encoding='utf-8').strip().removeprefix('window.CATALOGS=').removesuffix(';'))
+def plain(p,n,k): return ''.join(t['plain_text'] for t in p[n][k])
+def select(p,n):
+    v=p[n]['select']
+    return v['name'] if v else None
+def safe(s):
+    if not s or len(s)>500 or re.search(r'[<>&"\x00-\x1f]',s): raise RuntimeError('Unsafe public text')
+    return s
+def build(old,pages,legacy):
+    previous={key(r['id']):r for r in old}
+    if len(previous)!=len(old) or len(legacy)!=615: raise RuntimeError('Invalid baseline')
+    rows={}
+    for page in pages:
         p=page['properties']
-        ident=key(''.join(t['plain_text'] for t in p['DriveファイルID']['rich_text']))
-        approval=p['公開可否']['select']
-        approval=approval['name'] if approval else None
-        if ident not in ids and approval!='公開可': continue
-        if not ident or ident in rows: raise RuntimeError('Missing or duplicate approved ID')
+        ident=key(plain(p,'DriveファイルID','rich_text'))
+        if not ident:
+            if select(p,'公開可否')=='公開可': raise RuntimeError('Missing approved ID')
+            continue
+        if ident in rows: raise RuntimeError('Duplicate ID')
         rows[ident]=p
-    if not result['has_more']: break
-    cursor=result['next_cursor']
-    if not cursor: raise RuntimeError('Missing cursor')
-    time.sleep(.4)
-if not ids.issubset(rows): raise RuntimeError('Approved IDs missing; retaining baseline')
-new=[]
-def plain(p, name, kind):
-    return ''.join(t['plain_text'] for t in p[name][kind])
-for ident in list(dict.fromkeys(key(r['id']) for r in old))+sorted(set(rows)-ids):
-    p=rows[ident]
-    approval=p['公開可否']['select']
-    approval=approval['name'] if approval else None
-    if approval in ('承認待ち','公開対象外'):
-        continue
-    title=plain(p,'カタログ名','title')
-    maker=plain(p,'メーカー','rich_text')
-    notes=plain(p,'備考','rich_text')
-    if re.search(r'架空|共有テスト|公開対象外|TEST-\\d',title+' '+maker+' '+notes,re.I):
-        if ident in ids: raise RuntimeError('Existing record flagged for review')
-        continue
-    if ident in ids:
-        out=dict(next(r for r in old if key(r['id'])==ident))
-    else:
-        if approval!='公開可': continue
-        if not re.fullmatch(r'[A-Za-z0-9_-]+',ident) or not title or not maker:
-            raise RuntimeError('Invalid new record')
-        if any(x['name']=='価格表' for x in p['資料種別']['multi_select']):
-            raise RuntimeError('New price list requires separate review')
-        out={'id':ident,'title':title,'maker':maker,'link':'https://drive.google.com/file/d/'+ident+'/view'}
-    for dest,src in [('fields','製品分野'),('parts','使用部位・対象'),('kinds','資料種別')]:
-        out[dest]=[x['name'] for x in p[src]['multi_select']]
-    status=p['状態']['select']
-    if not status or status['name'] not in ('最新','旧版','要確認'): raise RuntimeError('Invalid status')
-    out['status']=status['name']
-    size=p['ファイルサイズ（bytes）']['number']
-    if not isinstance(size,int) or size<=0: raise RuntimeError('Invalid size')
-    out['size']=size
-    new.append(out)
-print('Validated approved rows:',len(new),'changed:',sum({key(r['id']):r for r in old}.get(key(r['id']))!=r for r in new),'removed:',len(ids-{key(r['id']) for r in new}))
-if len(new)<615: raise RuntimeError('Removal requires separate review')
-if os.getenv('SYNC_WRITE')=='1':
-    tmp=path.with_suffix('.tmp')
-    tmp.write_text('window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')
-    tmp.replace(path)
+    if not (set(previous)|legacy).issubset(rows): raise RuntimeError('Missing known rows; no write')
+    new=[]
+    for ident in list(previous)+sorted(set(rows)-set(previous)):
+        p=rows[ident]
+        approval=select(p,'公開可否')
+        if approval!='公開可' and not (ident in legacy and approval is None): continue
+        title=plain(p,'カタログ名','title')
+        maker=plain(p,'メーカー','rich_text')
+        notes=plain(p,'備考','rich_text')
+        if re.search(r'架空|共有テスト|公開対象外|TEST-\d',title+' '+maker+' '+notes,re.I): raise RuntimeError('Flagged public candidate')
+        if not re.fullmatch(r'[A-Za-z0-9_-]+',ident): raise RuntimeError('Invalid ID')
+        link=p['PDFリンク']['url']
+        if not link or not re.fullmatch(r'https://drive\.google\.com/file/d/'+re.escape(ident)+r'/view(?:\?[^\s<>"&]*)?',link): raise RuntimeError('PDF link mismatch')
+        if ident in previous:
+            prior=previous[ident]
+            out={k:prior[k] for k in ('id','title','maker','link')}
+        else:
+            if any(x['name']=='価格表' for x in p['資料種別']['multi_select']): raise RuntimeError('New price list requires review')
+            out={'id':ident,'title':safe(title),'maker':safe(maker),'link':'https://drive.google.com/file/d/'+ident+'/view'}
+        for dest,src in [('fields','製品分野'),('parts','使用部位・対象'),('kinds','資料種別')]:
+            out[dest]=[safe(x['name']) for x in p[src]['multi_select']]
+        status=select(p,'状態')
+        if status not in ('最新','旧版','要確認'): raise RuntimeError('Invalid status')
+        out['status']=status
+        size=p['ファイルサイズ（bytes）']['number']
+        if type(size) is not int or size<=0: raise RuntimeError('Invalid size')
+        out['size']=size
+        new.append(out)
+    return new
+def main():
+    old=load_old()
+    legacy=set(json.loads((ROOT/'scripts/legacy_catalog_ids.json').read_text()))
+    token=os.environ['NOTION_TOKEN']
+    source=os.environ['NOTION_DATA_SOURCE_ID']
+    if not token or not re.fullmatch(r'[a-fA-F0-9-]{36}',source): raise RuntimeError('Missing or invalid configuration')
+    pages=[]; cursor=None; seen=set()
+    while True:
+        body={'page_size':100}
+        if cursor: body['start_cursor']=cursor
+        req=urllib.request.Request('https://api.notion.com/v1/data_sources/'+source+'/query',data=json.dumps(body).encode(),headers={'Authorization':'Bearer '+token,'Notion-Version':'2025-09-03','Content-Type':'application/json'})
+        with urllib.request.urlopen(req,timeout=60) as response: result=json.load(response)
+        pages.extend(result['results'])
+        if not result['has_more']: break
+        cursor=result['next_cursor']
+        if not cursor or cursor in seen: raise RuntimeError('Invalid cursor')
+        seen.add(cursor); time.sleep(.4)
+    new=build(old,pages,legacy)
+    prev={key(r['id']):r for r in old}; nxt={key(r['id']):r for r in new}
+    print('Validated approved rows:',len(new),'added:',len(nxt.keys()-prev.keys()),'removed:',len(prev.keys()-nxt.keys()),'changed:',sum(prev.get(k)!=v for k,v in nxt.items()))
+    if os.getenv('SYNC_WRITE')=='1':
+        tmp=PATH.with_suffix('.tmp')
+        tmp.write_text('window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')
+        tmp.replace(PATH)
+if __name__=='__main__': main()

@@ -1,6 +1,7 @@
 name: Catalog Pages deployment
 on:
   workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
   pages: write
@@ -17,6 +18,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Prepare public site only
         run: |
           mkdir -p _site/live _site/dev

@@ -39,6 +39,9 @@ def build(old,pages,legacy):
         if ident in previous:
             prior=previous[ident]
             out={k:prior[k] for k in ('id','title','maker','link')}
+            if approval=='公開可':
+                out['title']=safe(title)
+                out['maker']=safe(maker)
         else:
             if any(x['name']=='価格表' for x in p['資料種別']['multi_select']): raise RuntimeError('New price list requires review')
             out={'id':ident,'title':safe(title),'maker':safe(maker),'link':'https://drive.google.com/file/d/'+ident+'/view'}

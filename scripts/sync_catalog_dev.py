@@ -29,7 +29,7 @@ def build(old,pages,legacy):
         p=rows[ident]
         approval=select(p,'公開可否')
         if approval not in (None,'公開可','承認待ち','公開対象外'): raise RuntimeError('Invalid approval')
-        if ident in previous and approval=='承認待ち': raise RuntimeError('Published row pending review; use explicit exclusion')
+        if ident in previous and approval!='公開対象外' and approval!='公開可' and not (ident in legacy and approval is None): raise RuntimeError('Published row requires explicit exclusion')
         if approval!='公開可' and not (ident in legacy and approval is None): continue
         title=plain(p,'カタログ名','title')
         maker=plain(p,'メーカー','rich_text')
@@ -38,7 +38,7 @@ def build(old,pages,legacy):
         if not re.fullmatch(r'[A-Za-z0-9_-]+',ident): raise RuntimeError('Invalid ID')
         link=p['PDFリンク']['url']
         if not link or not re.fullmatch(r'https://drive\.google\.com/file/d/'+re.escape(ident)+r'/view(?:\?[^\s<>"&]*)?',link): raise RuntimeError('PDF link mismatch')
-        if any(x['name']=='価格表' for x in p['資料種別']['multi_select']): raise RuntimeError('Price list requires review')
+        if any(x['name']=='価格表' for x in p['資料種別']['multi_select']) and (ident not in previous or '価格表' not in previous[ident]['kinds']): raise RuntimeError('Price list requires review')
         if ident in previous:
             prior=previous[ident]
             out={k:prior[k] for k in ('id','title','maker','link')}

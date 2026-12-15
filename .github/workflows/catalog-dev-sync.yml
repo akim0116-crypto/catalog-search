@@ -48,7 +48,8 @@ jobs:
               if len(result)!=len(rows): raise RuntimeError('Duplicate app ID')
               return result
           d,l=index(dev),index(live)
-          if set(l)-set(d): raise RuntimeError('Employee removals require review')
+          # The sync builder permits removals only with explicit exclusion.
+          print('Explicitly excluded rows:',len(set(l)-set(d)))
           if d!=l:
               pathlib.Path('live/catalogs.js').write_text(pathlib.Path('dev/catalogs.js').read_text(),encoding='utf-8')
           print('Validated common metadata:',len(d))

@@ -1,0 +1,21 @@
+name: Catalog distributor backfill validation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: catalog-distributor-backfill
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run safety tests
+        run: python3 -m unittest discover -s scripts -p 'test_backfill_catalog_distributors.py'
+      - name: Dry run against Notion
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+        run: python3 scripts/backfill_catalog_distributors.py

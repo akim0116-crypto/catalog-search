@@ -45,7 +45,7 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await page.locator('#clear').click();await count(2);
    }
    if(app==='dev'){
-    const grouped=[row('d','徳武産業総合カタログ','徳武産業',['靴'],[],'最新',{brands:['あゆみ'],companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('e','あゆみ旧版','あゆみ',['靴'],[],'旧版',{companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('f','旧版専用','旧版専用',['靴'],[],'旧版')];
+    const grouped=[row('d','徳武産業総合カタログ','徳武産業',['靴'],[],'最新',{brands:['あゆみ','あゆみシューズ'],aliases:['AYUMI','TOKUTAKE'],companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('e','あゆみ旧版','あゆみ',['靴'],[],'旧版',{companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('f','旧版専用','旧版専用',['靴'],[],'旧版')];
     await page.unroute('**/*');
     await page.route('**/*',async route=>{
       const url=new URL(route.request().url());
@@ -62,7 +62,9 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     if(!await page.locator('#advanced').evaluate(e=>e.open))await page.locator('#advanced summary').click();
     await page.locator('#maker').selectOption('manufacturer:tokutake');await count(1);
     await page.locator('#status').selectOption('');await count(2);
-    await page.locator('#clear').click();await page.locator('#q').fill('あゆみ');await count(1);
+    for(const q of ['あゆみ','AYUMI','徳武産業','TOKUTAKE']){
+      await page.locator('#clear').click();await page.locator('#q').fill(q);await count(1);
+    }
    }
    assert.deepEqual(errors,[]);
    await context.close();

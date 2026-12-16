@@ -9,6 +9,7 @@ def page(i, approval=None):
         'メーカー':{'rich_text':txt('Maker')},
         '備考':{'rich_text':[]},
         '公開可否':{'select':{'name':approval} if approval else None},
+        '整理区分':{'select':{'name':'継続掲載'}},
         'PDFリンク':{'url':'https://drive.google.com/file/d/'+i+'/view'},
         '製品分野':{'multi_select':[]},'使用部位・対象':{'multi_select':[]},
         '資料種別':{'multi_select':[]},'状態':{'select':{'name':'最新'}},
@@ -49,6 +50,11 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(len(build(self.old,self.pages+[page('new','承認待ち')],self.legacy)),615)
     def test_new_approved(self):
         self.assertEqual(len(build(self.old,self.pages+[page('new','公開可')],self.legacy)),616)
+    def test_deletion_candidate_removes_only_target(self):
+        self.p['整理区分']['select']={'name':'削除候補'}
+        self.approval('公開可')
+        result=build(self.old,self.pages,self.legacy)
+        self.assertEqual({key(r['id']) for r in result},self.legacy-{self.ident})
     def test_bad_link(self):
         self.p['PDFリンク']['url']='https://example.com'
         with self.assertRaises(RuntimeError): build(self.old,self.pages,self.legacy)

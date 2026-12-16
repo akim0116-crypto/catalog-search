@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify published baseline is unchanged
+      - name: Verify local catalog baselines
         run: |
           python3 - <<'PY'
           import json, pathlib
@@ -57,6 +57,7 @@ jobs:
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          CATALOG_WRITE_MODE: 'preview'
           SYNC_WRITE: '0'
         run: |
           if [ -z "$NOTION_TOKEN" ] || [ -z "$NOTION_DATA_SOURCE_ID" ]; then

@@ -22,6 +22,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Run catalog regression tests
+        run: python3 -m unittest discover -s scripts -p 'test_catalog_sync.py'
       - name: Validate Notion data
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}

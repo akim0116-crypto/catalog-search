@@ -9,6 +9,7 @@ const companyOptions=r=>{
  [{key:'unknown:'+r.maker,name:r.maker||'メーカー未登録',reading:r.makerReading||'',role:'unknown'}];
 };
 const companyIndex=new Map(data.map(r=>[r.id,companyOptions(r)]));
+function companyGroupCmp(a,b){const jp=t=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t);const aj=jp(a.name),bj=jp(b.name);return Number(!aj)-Number(!bj)||(aj?(a.reading||a.name).localeCompare(b.reading||b.name,'ja',{numeric:true,sensitivity:'base'}):a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}))||a.name.localeCompare(b.name,'ja');}
 function updateCompanyOptions(){
  const select=el('maker'), selected=select.value;
  const status=el('status').value;
@@ -26,7 +27,7 @@ function updateCompanyOptions(){
  if(selected&&!options.has(selected)){for(const groups of companyIndex.values()){const g=groups.find(g=>g.key===selected);if(g){options.set(g.key,g);break;}}}
  select.replaceChildren(new Option('すべてのメーカー',''));
  for(const [role,label] of [['manufacturer','製造元'],['publisher','発行元・取扱元'],['unknown','製造元未確認']]){
-  const items=[...options.values()].filter(g=>g.role===role).sort((a,b)=>(a.reading||a.name).localeCompare(b.reading||b.name,'ja',{numeric:true,sensitivity:'base'})||a.name.localeCompare(b.name,'ja'));
+  const items=[...options.values()].filter(g=>g.role===role).sort((a,b)=>companyGroupCmp(a,b));
   if(!items.length)continue;
   const group=document.createElement('optgroup');group.label=label;
   for(const g of items)group.append(new Option(g.name,g.key));

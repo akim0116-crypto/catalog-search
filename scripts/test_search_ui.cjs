@@ -23,7 +23,7 @@ const context={window:{CATALOGS:data,addEventListener(){}},document:{getElementB
 vm.createContext(context);vm.runInContext(script,context);
 const count=n=>assert.equal(el('count').textContent,n+'件 / 登録 3件');
 const query=q=>{el('q').value=q;el('q').oninput()};
-count(2);assert.equal(el('maker').options[1].value,'Össur');query('ossur 小児');count(1);query('おずーる AFO');count(1);query('啓愛');count(1);query('KAFO');count(1);query('AFO');count(1);
+count(2);if(app==='dev'){assert.ok(el('maker').children.flatMap(g=>g.children||[g]).some(o=>o.value==='unknown:Össur'));}else{assert.equal(el('maker').options[1].value,'Össur');}query('ossur 小児');count(1);query('おずーる AFO');count(1);query('啓愛');count(1);query('KAFO');count(1);query('AFO');count(1);
 if(app==='live'){
  el('basicMakerSelect').value='Ottobock';el('basicMakerSelect').onchange();count(0);
  el('clear').onclick();count(2);

@@ -15,7 +15,9 @@ def safe_company(s):
     # Company names may legitimately contain ampersands; reject markup and controls.
     if not s or len(s)>500 or re.search(r'[<>"\x00-\x1f]',s): raise RuntimeError('Unsafe company search text')
     return s
-def company_search(p, companies):
+def company_search(p, companies, display_maker=None):
+    if display_maker is None:
+        display_maker=plain(p,'メーカー','rich_text') if 'メーカー' in p else ''
     result={'aliases':[], 'brands':[], 'publishers':[], 'makerReading':''}
     def add(key, values):
         for value in values:
@@ -34,7 +36,7 @@ def company_search(p, companies):
             add('aliases',[name,legal,reading]+re.split(r'[;；]',plain(c,'別名・表記ゆれ','rich_text')))
             add('brands',re.split(r'[;；]',plain(c,'ブランド名','rich_text')))
             if field=='発行元・取扱元マスター': add('publishers',[name or legal])
-            if reading and name and 'メーカー' in p and name==plain(p,'メーカー','rich_text'): result['makerReading']=safe_company(reading)
+            if reading and name and name==display_maker: result['makerReading']=safe_company(reading)
     add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))
     return result
 def excluded(p):
@@ -86,6 +88,9 @@ def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, pre
                 except RuntimeError:
                     print('Title review required:',ident)
 
+            if preview_titles and approval!='公開可' and maker!=prior['maker']:
+                try: out['maker']=safe(maker)
+                except RuntimeError: print('Maker review required:',ident)
         else:
             out={'id':retired.get(ident,ident),'title':safe(title),'maker':safe(maker),'link':'https://drive.google.com/file/d/'+ident+'/view'}
         for dest,src in [('fields','製品分野'),('parts','使用部位・対象'),('kinds','資料種別')]:
@@ -97,7 +102,7 @@ def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, pre
         if type(size) is not int or size<=0: raise RuntimeError('Invalid size')
         out['size']=size
         if companies is not None:
-            out.update(company_search(p,companies))
+            out.update(company_search(p,companies,out['maker']))
         new.append(out)
     return new
 def candidate_digest(rows):
@@ -149,6 +154,7 @@ def main():
         print('Validated removal:',ident,'deletion candidate' if excluded(p) else 'explicit exclusion')
     for ident in sorted(prev.keys() & nxt.keys()):
         if prev[ident]['title']!=nxt[ident]['title']: print('Title change candidate:',ident)
+        if prev[ident]['maker']!=nxt[ident]['maker']: print('Maker change candidate:',ident)
     for ident in sorted(nxt.keys()-prev.keys()):
         print('Validated addition:',ident)
     if preview_titles:

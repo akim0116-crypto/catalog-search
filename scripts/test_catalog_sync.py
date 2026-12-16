@@ -1,5 +1,5 @@
 import unittest
-from sync_catalog_dev import build, key
+from sync_catalog_dev import build, key, candidate_digest, verify_candidate
 
 def page(i, approval=None):
     def txt(s): return [{'plain_text':s}]
@@ -92,5 +92,27 @@ class SyncTests(unittest.TestCase):
     def test_bad_link(self):
         self.p['PDFリンク']['url']='https://example.com'
         with self.assertRaises(RuntimeError): build(self.old,self.pages,self.legacy)
+
+class CandidateTests(unittest.TestCase):
+    def setUp(self):
+        self.rows=[{'id':'a','title':'Catalog'},{'id':'b','title':'Other'}]
+        self.digest=candidate_digest(self.rows)
+    def test_exact_approval(self):
+        verify_candidate(self.rows,self.digest)
+        self.assertEqual(candidate_digest([{'title':'Catalog','id':'a'},self.rows[1]]),self.digest)
+    def test_missing_or_invalid_approval(self):
+        for value in (None,'','invalid','0'*64):
+            with self.subTest(value=value), self.assertRaises(RuntimeError):
+                verify_candidate(self.rows,value)
+    def test_changed_title(self):
+        with self.assertRaises(RuntimeError):
+            verify_candidate([{'id':'a','title':'Renamed'},self.rows[1]],self.digest)
+    def test_added_or_removed(self):
+        for rows in (self.rows+[{'id':'c'}],self.rows[:1]):
+            with self.assertRaises(RuntimeError):
+                verify_candidate(rows,self.digest)
+    def test_changed_metadata(self):
+        with self.assertRaises(RuntimeError):
+            verify_candidate([dict(self.rows[0],maker='New'),self.rows[1]],self.digest)
 
 if __name__=='__main__': unittest.main()

@@ -73,6 +73,15 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(result[0]['title'],'Corrected')
         self.assertEqual(result[0]['maker'],self.old[0]['maker'])
         self.assertEqual(len(result),615)
+    def test_preview_unsafe_title_preserves_previous(self):
+        self.p['カタログ名']['title']=[{'plain_text':'A & B'}]
+        result=build(self.old,self.pages,self.legacy,preview_titles=True)
+        self.assertEqual(result[0]['title'],'Catalog')
+    def test_preview_unsafe_approved_title_fails(self):
+        self.approval('公開可')
+        self.p['カタログ名']['title']=[{'plain_text':'<script>'}]
+        with self.assertRaises(RuntimeError):
+            build(self.old,self.pages,self.legacy,preview_titles=True)
     def test_preview_does_not_restore_deleted(self):
         self.p['整理区分']['select']={'name':'削除候補'}
         self.assertEqual(len(build(self.old,self.pages,self.legacy,preview_titles=True)),614)

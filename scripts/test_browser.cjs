@@ -27,6 +27,17 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
    await page.locator('#clear').click();await count(2);
    await page.locator('#q').fill('不存在');await count(0);
    await page.locator('#clear').click();await count(2);
+   if(app==='dev'){
+    await page.locator('#advanced summary').click();
+    await page.locator('#maker').selectOption('Össur');await count(1);
+    await page.locator('#status').selectOption('');await count(2);
+    await page.locator('#target').selectOption('対象：成人');await count(0);
+    await page.locator('#clear').click();await count(2);
+   }else{
+    await page.locator('#basicMakerSelect').selectOption('Össur');await count(1);
+    await page.locator('#cats').selectOption('長下肢装具');await count(0);
+    await page.locator('#clear').click();await count(2);
+   }
    assert.deepEqual(errors,[]);
    await context.close();
    console.log('Browser search passed:',app,width);

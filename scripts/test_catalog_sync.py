@@ -1,0 +1,56 @@
+import unittest
+from sync_catalog_dev import build, key
+
+def page(i, approval=None):
+    def txt(s): return [{'plain_text':s}]
+    return {'properties':{
+        'DriveファイルID':{'rich_text':txt(i)},
+        'カタログ名':{'title':txt('Catalog')},
+        'メーカー':{'rich_text':txt('Maker')},
+        '備考':{'rich_text':[]},
+        '公開可否':{'select':{'name':approval} if approval else None},
+        'PDFリンク':{'url':'https://drive.google.com/file/d/'+i+'/view'},
+        '製品分野':{'multi_select':[]},'使用部位・対象':{'multi_select':[]},
+        '資料種別':{'multi_select':[]},'状態':{'select':{'name':'最新'}},
+        'ファイルサイズ（bytes）':{'number':100}}}
+
+class SyncTests(unittest.TestCase):
+    def setUp(self):
+        self.legacy={'id_'+str(i) for i in range(615)}
+        self.pages=[page(i) for i in sorted(self.legacy)]
+        self.old=build([],self.pages,self.legacy)
+        self.old[0]['id']=self.old[0]['id'].replace('_',chr(92)+'_')
+        self.ident=key(self.old[0]['id'])
+        self.p=self.pages[0]['properties']
+    def approval(self,v):
+        self.p['公開可否']['select']={'name':v} if v else None
+    def test_rename(self):
+        self.approval('公開可')
+        self.p['カタログ名']['title']=[{'plain_text':'Renamed'}]
+        self.assertEqual(build(self.old,self.pages,self.legacy)[0]['title'],'Renamed')
+    def test_retire_restore(self):
+        self.approval('公開対象外')
+        reduced=build(self.old,self.pages,self.legacy)
+        self.assertEqual(len(reduced),614)
+        ledger={self.ident:self.old[0]['id']}
+        self.approval(None)
+        self.assertEqual(len(build(reduced,self.pages,self.legacy,ledger)),614)
+        self.approval('公開可')
+        restored=build(reduced,self.pages,self.legacy,ledger)
+        self.assertEqual(next(r['id'] for r in restored if key(r['id'])==self.ident),self.old[0]['id'])
+    def test_pending_existing(self):
+        self.approval('承認待ち')
+        with self.assertRaises(RuntimeError): build(self.old,self.pages,self.legacy)
+    def test_missing(self):
+        with self.assertRaises(RuntimeError): build(self.old,self.pages[1:],self.legacy)
+    def test_duplicate(self):
+        with self.assertRaises(RuntimeError): build(self.old,self.pages+[self.pages[0]],self.legacy)
+    def test_new_pending(self):
+        self.assertEqual(len(build(self.old,self.pages+[page('new','承認待ち')],self.legacy)),615)
+    def test_new_approved(self):
+        self.assertEqual(len(build(self.old,self.pages+[page('new','公開可')],self.legacy)),616)
+    def test_bad_link(self):
+        self.p['PDFリンク']['url']='https://example.com'
+        with self.assertRaises(RuntimeError): build(self.old,self.pages,self.legacy)
+
+if __name__=='__main__': unittest.main()

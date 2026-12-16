@@ -135,7 +135,7 @@ def select_baseline(dev,live,mode):
         if len(result)!=len(rows): raise RuntimeError('Duplicate baseline ID')
         return result
     d,l=index(dev),index(live)
-    if mode=='preview': return live
+    if mode in ('preview','promote'): return live
     if mode!='release' or d!=l: raise RuntimeError('App baselines differ; no write')
     return dev
 def main():
@@ -157,7 +157,8 @@ def main():
         seen.add(cursor); time.sleep(.4)
     live=json.loads((ROOT/'live/catalogs.js').read_text(encoding='utf-8').strip().removeprefix('window.CATALOGS=').removesuffix(';'))
     mode=os.getenv('CATALOG_WRITE_MODE','release')
-    if mode not in ('preview','release'): raise RuntimeError('Invalid write mode')
+    if mode not in ('preview','release','promote'): raise RuntimeError('Invalid write mode')
+    preview=old
     old=select_baseline(old,live,mode)
     ledger=ROOT/'scripts/retired_catalog_ids.json'
     retired=json.loads(ledger.read_text()) if ledger.exists() else {}
@@ -191,6 +192,8 @@ def main():
         print('Candidate SHA256:',candidate_digest(new))
     if os.getenv('SYNC_WRITE')=='1':
         verify_candidate(new,os.getenv('CATALOG_APPROVED_SHA256'))
+        if mode=='promote' and candidate_digest(preview)!=candidate_digest(new):
+            raise RuntimeError('Preview differs from release candidate; no write')
         # Prepare all outputs before replacing any existing file.
         # Git publication must commit all three together; local replacements
         # are not a cross-file atomic transaction.
@@ -202,6 +205,6 @@ def main():
         if mode=='preview':
             # Preview does not retire IDs or modify the employee baseline.
             outputs={PATH:payload}
-        elif mode!='release': raise RuntimeError('Invalid write mode')
+        elif mode not in ('release','promote'): raise RuntimeError('Invalid write mode')
         replace_outputs(outputs)
 if __name__=='__main__': main()

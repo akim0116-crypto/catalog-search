@@ -55,6 +55,18 @@ class SyncTests(unittest.TestCase):
         self.approval('公開可')
         result=build(self.old,self.pages,self.legacy)
         self.assertEqual({key(r['id']) for r in result},self.legacy-{self.ident})
+    def test_verified_legacy_title(self):
+        self.p['カタログ名']['title']=[{'plain_text':'Corrected'}]
+        self.assertEqual(build(self.old,self.pages,self.legacy)[0]['title'],'Catalog')
+        result=build(self.old,self.pages,self.legacy,verified_titles={self.ident:'Corrected'})
+        self.assertEqual(result[0]['title'],'Corrected')
+        self.assertEqual(result[0]['maker'],self.old[0]['maker'])
+    def test_verified_title_mismatch(self):
+        with self.assertRaisesRegex(RuntimeError,'Verified title changed'):
+            build(self.old,self.pages,self.legacy,verified_titles={self.ident:'Different'})
+    def test_manifest_does_not_approve_new_row(self):
+        result=build(self.old,self.pages+[page('new','承認待ち')],self.legacy,verified_titles={'new':'Catalog'})
+        self.assertEqual(len(result),615)
     def test_bad_link(self):
         self.p['PDFリンク']['url']='https://example.com'
         with self.assertRaises(RuntimeError): build(self.old,self.pages,self.legacy)

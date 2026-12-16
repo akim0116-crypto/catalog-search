@@ -144,6 +144,12 @@ def main():
         if prev[ident]['title']!=nxt[ident]['title']: print('Title change candidate:',ident)
     for ident in sorted(nxt.keys()-prev.keys()):
         print('Validated addition:',ident)
+    if preview_titles:
+        # Emit a deterministic fingerprint of the exact reviewed candidate dataset.
+        # No names or other metadata are written to logs or public files.
+        import hashlib
+        payload=json.dumps(new,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
+        print('Candidate SHA256:',hashlib.sha256(payload).hexdigest())
     if os.getenv('SYNC_WRITE')=='1':
         tmp=PATH.with_suffix('.tmp')
         tmp.write_text('window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')

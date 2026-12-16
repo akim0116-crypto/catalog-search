@@ -67,6 +67,15 @@ class SyncTests(unittest.TestCase):
     def test_manifest_does_not_approve_new_row(self):
         result=build(self.old,self.pages+[page('new','承認待ち')],self.legacy,verified_titles={'new':'Catalog'})
         self.assertEqual(len(result),615)
+    def test_preview_titles(self):
+        self.p['カタログ名']['title']=[{'plain_text':'Corrected'}]
+        result=build(self.old,self.pages+[page('new','承認待ち')],self.legacy,preview_titles=True)
+        self.assertEqual(result[0]['title'],'Corrected')
+        self.assertEqual(result[0]['maker'],self.old[0]['maker'])
+        self.assertEqual(len(result),615)
+    def test_preview_does_not_restore_deleted(self):
+        self.p['整理区分']['select']={'name':'削除候補'}
+        self.assertEqual(len(build(self.old,self.pages,self.legacy,preview_titles=True)),614)
     def test_bad_link(self):
         self.p['PDFリンク']['url']='https://example.com'
         with self.assertRaises(RuntimeError): build(self.old,self.pages,self.legacy)

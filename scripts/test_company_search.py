@@ -35,6 +35,10 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(company_search(p,{A:company()["properties"]})["makerReading"],"けいあい")
         p["メーカー"]=txt("別会社")
         self.assertEqual(company_search(p,{A:company()["properties"]})["makerReading"],"")
+    def test_reading_uses_actual_output_maker(self):
+        p={"メーカー":txt("New Maker"),"製造元マスター":{"relation":[]},"発行元・取扱元マスター":{"relation":[{"id":A}]},"資料記載ブランド":txt("")}
+        self.assertEqual(company_search(p,{A:company()["properties"]}, "啓愛義肢材料販売")["makerReading"],"けいあい")
+        self.assertEqual(company_search(p,{A:company()["properties"]}, "Other")["makerReading"],"")
     def test_ampersand_company(self):
         p={"製造元マスター":{"relation":[]},"発行元・取扱元マスター":{"relation":[]},"資料記載ブランド":txt("LaunchPad O&P")}
         self.assertIn("LaunchPad O&P",company_search(p,{})["brands"])

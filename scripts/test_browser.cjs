@@ -20,7 +20,8 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     return route.fulfill({status:404,body:''});
    });
    await page.goto('https://catalog.test/'+app+'/index.html');
-   const count=async n=>{await page.waitForFunction(n=>document.getElementById('count').textContent===n+'件 / 登録 3件',n,{timeout:5000});};
+   let total=data.length;
+   const count=async n=>{await page.waitForFunction(({n,total})=>document.getElementById('count').textContent===n+'件 / 登録 '+total+'件',{n,total},{timeout:5000});};
    await count(2);
    for(const q of ['ossur 小児','おずーる AFO','啓愛','KAFO','AFO']){
     await page.locator('#q').fill(q);await count(1);
@@ -54,10 +55,12 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
       if(url.pathname.endsWith('/catalogs.js'))return route.fulfill({contentType:'application/javascript',body:'window.CATALOGS='+JSON.stringify(grouped)+';'});
       return route.fulfill({status:404,body:''});
     });
+    total=grouped.length;
     await page.reload();
     await page.locator('#clear').click();
     await count(4);
     assert.deepEqual(await page.locator('#maker option').evaluateAll(es=>es.map(e=>e.value)),['','company:tazawa','company:tokutake','company:alpha']);
+    if(!await page.locator('#advanced').evaluate(e=>e.open))await page.locator('#advanced summary').click();
     await page.locator('#maker').selectOption('company:tazawa');await count(2);
     await page.locator('#clear').click();
     assert.equal(await page.locator('#maker option[value="company:tokutake"]').count(),1);

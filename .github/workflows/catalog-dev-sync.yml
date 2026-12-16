@@ -24,6 +24,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify published baseline is unchanged
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          def load(app):
+              return json.loads(pathlib.Path(app, 'catalogs.js').read_text().strip().removeprefix('window.CATALOGS=').removesuffix(';'))
+          dev, live = load('dev'), load('live')
+          for rows in (dev, live):
+              ids = [r['id'].replace(chr(92)+'_', '_') for r in rows]
+              if len(ids) != len(set(ids)):
+                  raise RuntimeError('Duplicate baseline ID')
+          if dev != live:
+              raise RuntimeError('Development and employee baseline differ')
+          print('Common baseline verified:', len(dev))
+          PY
       - name: Run catalog regression tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Run search UI simulation

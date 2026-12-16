@@ -39,7 +39,7 @@ def company_search(p, companies):
     return result
 def excluded(p):
     return select(p,'整理区分')=='削除候補'
-def build(old,pages,legacy,retired=None,companies=None,verified_titles=None):
+def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, preview_titles=False):
     verified_titles=verified_titles or {}
     retired=dict(retired or {})
     previous={key(r['id']):r for r in old}
@@ -77,6 +77,8 @@ def build(old,pages,legacy,retired=None,companies=None,verified_titles=None):
             if approval=='公開可':
                 out['title']=safe(title)
                 out['maker']=safe(maker)
+            elif preview_titles:
+                out['title']=safe(title)
             elif ident in verified_titles:
                 if title!=verified_titles[ident]: raise RuntimeError('Verified title changed; review required')
                 out['title']=safe(title)
@@ -124,7 +126,9 @@ def main():
     title_manifest=ROOT/'scripts/verified_catalog_titles.json'
     verified_titles=json.loads(title_manifest.read_text()) if title_manifest.exists() else {}
     if not isinstance(verified_titles,dict) or not all(isinstance(k,str) and isinstance(v,str) for k,v in verified_titles.items()): raise RuntimeError('Invalid verified title manifest')
-    new=build(old,pages,legacy,retired,companies,verified_titles)
+    preview_titles=os.getenv('CATALOG_TITLE_PREVIEW')=='1'
+    if preview_titles and os.getenv('SYNC_WRITE')=='1': raise RuntimeError('Title preview cannot write')
+    new=build(old,pages,legacy,retired,companies,verified_titles,preview_titles)
     prev={key(r['id']):r for r in old}; nxt={key(r['id']):r for r in new}
     print('Validated approved rows:',len(new),'added:',len(nxt.keys()-prev.keys()),'removed:',len(prev.keys()-nxt.keys()),'changed:',sum(prev.get(k)!=v for k,v in nxt.items()))
     by_id={key(plain(page['properties'],'DriveファイルID','rich_text')):page['properties'] for page in pages}
@@ -132,6 +136,8 @@ def main():
         p=by_id[ident]
         if not (excluded(p) or select(p,'公開可否')=='公開対象外'): raise RuntimeError('Unexpected removal')
         print('Validated removal:',ident,'deletion candidate' if excluded(p) else 'explicit exclusion')
+    for ident in sorted(prev.keys() & nxt.keys()):
+        if prev[ident]['title']!=nxt[ident]['title']: print('Title change candidate:',ident)
     for ident in sorted(nxt.keys()-prev.keys()):
         print('Validated addition:',ident)
     if os.getenv('SYNC_WRITE')=='1':

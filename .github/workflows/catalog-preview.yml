@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 9398f3a5c8648fb117bc5d85f678653dfeb16f88
+          ref: 6505bf4700a92abc05c1a53d0541f729b4f3a374
           path: candidate
           persist-credentials: false
       - name: Generate exact approved candidate
@@ -33,7 +33,7 @@ jobs:
           CATALOG_COMPANY_GROUPS: '1'
           CATALOG_TITLE_PREVIEW: '1'
           CATALOG_WRITE_MODE: preview
-          CATALOG_APPROVED_SHA256: a769402f5c91715da79e6a543c03b0b38c36ce9d22238a5344567c39c59a0ed3
+          CATALOG_APPROVED_SHA256: 3087747f9eedea8339b1bfe83c4f2f2a9d281c3c4bee9e629a1954f94c4d26bf
           SYNC_WRITE: '1'
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'

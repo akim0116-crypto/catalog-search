@@ -34,7 +34,7 @@ def company_search(p, companies):
             add('aliases',[name,legal,reading]+re.split(r'[;；]',plain(c,'別名・表記ゆれ','rich_text')))
             add('brands',re.split(r'[;；]',plain(c,'ブランド名','rich_text')))
             if field=='発行元・取扱元マスター': add('publishers',[name or legal])
-            elif not result['makerReading'] and reading: result['makerReading']=safe_company(reading)
+            if reading and name and name==plain(p,'メーカー','rich_text'): result['makerReading']=safe_company(reading)
     add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))
     return result
 def excluded(p):

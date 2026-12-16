@@ -39,7 +39,8 @@ def company_search(p, companies):
     return result
 def excluded(p):
     return select(p,'整理区分')=='削除候補'
-def build(old,pages,legacy,retired=None,companies=None):
+def build(old,pages,legacy,retired=None,companies=None,verified_titles=None):
+    verified_titles=verified_titles or {}
     retired=dict(retired or {})
     previous={key(r['id']):r for r in old}
     if len(previous)!=len(old) or len(legacy)!=615: raise RuntimeError('Invalid baseline')
@@ -76,6 +77,9 @@ def build(old,pages,legacy,retired=None,companies=None):
             if approval=='公開可':
                 out['title']=safe(title)
                 out['maker']=safe(maker)
+            elif ident in verified_titles:
+                if title!=verified_titles[ident]: raise RuntimeError('Verified title changed; review required')
+                out['title']=safe(title)
         else:
             out={'id':retired.get(ident,ident),'title':safe(title),'maker':safe(maker),'link':'https://drive.google.com/file/d/'+ident+'/view'}
         for dest,src in [('fields','製品分野'),('parts','使用部位・対象'),('kinds','資料種別')]:
@@ -117,7 +121,10 @@ def main():
         from backfill_catalog_distributors import query
         company_pages=query(os.environ['NOTION_COMPANY_DATA_SOURCE_ID'])
         companies={p['id']:p['properties'] for p in company_pages}
-    new=build(old,pages,legacy,retired,companies)
+    title_manifest=ROOT/'scripts/verified_catalog_titles.json'
+    verified_titles=json.loads(title_manifest.read_text()) if title_manifest.exists() else {}
+    if not isinstance(verified_titles,dict) or not all(isinstance(k,str) and isinstance(v,str) for k,v in verified_titles.items()): raise RuntimeError('Invalid verified title manifest')
+    new=build(old,pages,legacy,retired,companies,verified_titles)
     prev={key(r['id']):r for r in old}; nxt={key(r['id']):r for r in new}
     print('Validated approved rows:',len(new),'added:',len(nxt.keys()-prev.keys()),'removed:',len(prev.keys()-nxt.keys()),'changed:',sum(prev.get(k)!=v for k,v in nxt.items()))
     by_id={key(plain(page['properties'],'DriveファイルID','rich_text')):page['properties'] for page in pages}

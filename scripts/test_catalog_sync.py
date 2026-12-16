@@ -67,6 +67,10 @@ class SyncTests(unittest.TestCase):
     def test_manifest_does_not_approve_new_row(self):
         result=build(self.old,self.pages+[page('new','承認待ち')],self.legacy,verified_titles={'new':'Catalog'})
         self.assertEqual(len(result),615)
+    def test_preview_enforces_verified_manifest(self):
+        self.p['カタログ名']['title']=[{'plain_text':'Changed after review'}]
+        with self.assertRaisesRegex(RuntimeError,'Verified title changed'):
+            build(self.old,self.pages,self.legacy,verified_titles={self.ident:'Reviewed'},preview_titles=True)
     def test_preview_titles(self):
         self.p['カタログ名']['title']=[{'plain_text':'Corrected'}]
         result=build(self.old,self.pages+[page('new','承認待ち')],self.legacy,preview_titles=True)

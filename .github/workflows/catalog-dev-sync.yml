@@ -73,6 +73,7 @@ jobs:
           NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
           NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
           CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
           CATALOG_TITLE_PREVIEW: '1'
           SYNC_WRITE: '0'
         run: |

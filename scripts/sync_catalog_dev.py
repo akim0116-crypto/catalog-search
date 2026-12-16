@@ -112,6 +112,23 @@ def candidate_digest(rows):
 def verify_candidate(rows, expected):
     if not expected or not re.fullmatch(r'[a-f0-9]{64}',expected) or candidate_digest(rows)!=expected:
         raise RuntimeError('Candidate differs from approved fingerprint; no write')
+def replace_outputs(outputs):
+    originals={p:p.read_bytes() if p.exists() else None for p in outputs}
+    staged={p:p.with_suffix(p.suffix+'.pending') for p in outputs}
+    replaced=[]
+    try:
+        for p,tmp in staged.items():
+            tmp.write_text(outputs[p],encoding='utf-8')
+        for p,tmp in staged.items():
+            tmp.replace(p)
+            replaced.append(p)
+    except Exception:
+        for p in reversed(replaced):
+            if originals[p] is None: p.unlink()
+            else: p.write_bytes(originals[p])
+        raise
+    finally:
+        for tmp in staged.values(): tmp.unlink(missing_ok=True)
 def main():
     old=load_old()
     legacy=set(json.loads((ROOT/'scripts/legacy_catalog_ids.json').read_text()))
@@ -170,20 +187,5 @@ def main():
         payload='window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
         outputs={PATH:payload, ROOT/'live/catalogs.js':payload,
                  ledger:json.dumps(retired,ensure_ascii=False,sort_keys=True)+'\n'}
-        originals={p:p.read_bytes() if p.exists() else None for p in outputs}
-        staged={p:p.with_suffix(p.suffix+'.pending') for p in outputs}
-        replaced=[]
-        try:
-            for p,tmp in staged.items():
-                tmp.write_text(outputs[p],encoding='utf-8')
-            for p,tmp in staged.items():
-                tmp.replace(p)
-                replaced.append(p)
-        except Exception:
-            for p in reversed(replaced):
-                if originals[p] is None: p.unlink()
-                else: p.write_bytes(originals[p])
-            raise
-        finally:
-            for tmp in staged.values(): tmp.unlink(missing_ok=True)
+        replace_outputs(outputs)
 if __name__=='__main__': main()

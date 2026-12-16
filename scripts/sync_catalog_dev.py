@@ -187,5 +187,10 @@ def main():
         payload='window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
         outputs={PATH:payload, ROOT/'live/catalogs.js':payload,
                  ledger:json.dumps(retired,ensure_ascii=False,sort_keys=True)+'\n'}
+        mode=os.getenv('CATALOG_WRITE_MODE','release')
+        if mode=='preview':
+            # Preview does not retire IDs or modify the employee baseline.
+            outputs={PATH:payload}
+        elif mode!='release': raise RuntimeError('Invalid write mode')
         replace_outputs(outputs)
 if __name__=='__main__': main()

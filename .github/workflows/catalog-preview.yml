@@ -1,0 +1,64 @@
+name: Publish approved development preview
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: catalog-pages
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 118d5be658994fbf1b5d08b186aea4c2b6c567a1
+          path: candidate
+          persist-credentials: false
+      - name: Generate exact approved candidate
+        working-directory: candidate
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_TITLE_PREVIEW: '1'
+          CATALOG_WRITE_MODE: preview
+          CATALOG_APPROVED_SHA256: 9becd4f5c48422e27e6694408a7939ec6760a532fc4290b40bf3e1ed8e7c8cb1
+          SYNC_WRITE: '1'
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 scripts/sync_catalog_dev.py
+          git diff --exit-code -- live scripts
+      - name: Assemble preview while preserving employee site
+        run: |
+          mkdir -p _site/dev _site/live
+          cp index.html _site/
+          for file in index.html catalogs.js manifest.webmanifest icon.svg sw.js; do
+            cp "live/$file" "_site/live/$file"
+            cp "candidate/dev/$file" "_site/dev/$file"
+          done
+          python3 - <<'PY'
+          import pathlib, urllib.request, json, time
+          root=pathlib.Path('_site')
+          rows=json.loads((root/'dev/catalogs.js').read_text().strip().removeprefix('window.CATALOGS=').removesuffix(';'))
+          if len(rows)!=595: raise RuntimeError('Unexpected candidate count')
+          for p in [root/'index.html',*(root/'live').iterdir()]:
+              relative=p.relative_to(root).as_posix()
+              url='https://akim0116-crypto.github.io/catalog-search/'+relative+'?verify='+str(time.time_ns())
+              with urllib.request.urlopen(url,timeout=30) as response:
+                  if response.read()!=p.read_bytes(): raise RuntimeError('Published employee or landing file differs: '+relative)
+          PY
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4

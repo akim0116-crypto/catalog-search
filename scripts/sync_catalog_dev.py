@@ -56,9 +56,9 @@ def build(old,pages,legacy,retired=None,companies=None):
     new=[]
     for ident in list(previous)+sorted(set(rows)-set(previous)):
         p=rows[ident]
-        if excluded(p): continue
         approval=select(p,'公開可否')
         if approval not in (None,'公開可','承認待ち','公開対象外'): raise RuntimeError('Invalid approval')
+        if excluded(p) or approval=='公開対象外': continue
         if ident in previous and approval!='公開対象外' and approval!='公開可' and not (ident in legacy and approval is None): raise RuntimeError('Published row requires explicit exclusion')
         if ident in retired and approval!='公開可': continue
         if approval!='公開可' and not (ident in legacy and approval is None): continue
@@ -120,6 +120,13 @@ def main():
     new=build(old,pages,legacy,retired,companies)
     prev={key(r['id']):r for r in old}; nxt={key(r['id']):r for r in new}
     print('Validated approved rows:',len(new),'added:',len(nxt.keys()-prev.keys()),'removed:',len(prev.keys()-nxt.keys()),'changed:',sum(prev.get(k)!=v for k,v in nxt.items()))
+    by_id={key(plain(page['properties'],'DriveファイルID','rich_text')):page['properties'] for page in pages}
+    for ident in sorted(prev.keys()-nxt.keys()):
+        p=by_id[ident]
+        if not (excluded(p) or select(p,'公開可否')=='公開対象外'): raise RuntimeError('Unexpected removal')
+        print('Validated removal:',ident,'deletion candidate' if excluded(p) else 'explicit exclusion')
+    for ident in sorted(nxt.keys()-prev.keys()):
+        print('Validated addition:',ident)
     if os.getenv('SYNC_WRITE')=='1':
         tmp=PATH.with_suffix('.tmp')
         tmp.write_text('window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')

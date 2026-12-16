@@ -1,7 +1,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const html=fs.readFileSync('dev/index.html','utf8');
+const app=process.argv[2]||'dev';
+const html=fs.readFileSync(app+'/index.html','utf8');
 const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
 class Element {
  constructor(){this.value='';this.children=[];this.classList={toggle(){},add(){}};}
@@ -9,6 +10,7 @@ class Element {
  add(item){this.append(item)}
  replaceChildren(){this.children=[]}
  setAttribute(){}
+ get options(){return this.children}
  get lastChild(){return this.children.at(-1)}
 }
 const elements=new Map();
@@ -22,6 +24,13 @@ vm.createContext(context);vm.runInContext(script,context);
 const count=n=>assert.equal(el('count').textContent,n+'件 / 登録 3件');
 const query=q=>{el('q').value=q;el('q').oninput()};
 count(2);query('ossur 小児');count(1);query('おずーる AFO');count(1);query('啓愛');count(1);query('KAFO');count(1);query('AFO');count(1);
+if(app==='live'){
+ el('basicMakerSelect').value='Ottobock';el('basicMakerSelect').onchange();count(0);
+ el('clear').onclick();count(2);
+ el('cats').value='長下肢装具';el('cats').onchange();count(1);
+ query('AFO');count(0);el('clear').onclick();count(2);
+ console.log('Employee search UI simulation passed');process.exit(0);
+}
 el('status').value='';el('status').onchange();count(2);
 el('target').value='対象：成人';el('target').onchange();count(0);
 el('clear').onclick();count(2);assert.equal(el('q').value,'');assert.equal(el('target').value,'');

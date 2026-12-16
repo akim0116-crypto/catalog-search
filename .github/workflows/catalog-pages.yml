@@ -1,6 +1,12 @@
 name: Catalog Pages deployment
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Deployment mode
+        type: choice
+        options: [release, preview]
+        default: release
   workflow_call:
 permissions:
   contents: read
@@ -21,6 +27,8 @@ jobs:
         with:
           ref: main
       - name: Prepare public site only
+        env:
+          DEPLOY_MODE: ${{ inputs.mode || 'release' }}
         run: |
           mkdir -p _site/live _site/dev
           cp index.html _site/
@@ -30,7 +38,7 @@ jobs:
             done
           done
           python3 - <<'PY'
-          import json, pathlib
+          import json, pathlib, os, urllib.request
           def load(app):
               p=pathlib.Path('_site')/app/'catalogs.js'
               rows=json.loads(p.read_text().strip().removeprefix('window.CATALOGS=').removesuffix(';'))
@@ -38,8 +46,20 @@ jobs:
               if not rows or len(result)!=len(rows): raise RuntimeError('Invalid catalog data')
               return result
           a,b=load('live'),load('dev')
-          if a!=b: raise RuntimeError('App data mismatch')
-          print('Deploying validated catalog rows:',len(a))
+          mode=os.environ['DEPLOY_MODE']
+          if mode=='release':
+              if a!=b: raise RuntimeError('App data mismatch')
+          elif mode=='preview':
+              # Fail closed if any employee file differs from the currently served site.
+              for path in [pathlib.Path('index.html'), *pathlib.Path('_site/live').glob('*')]:
+                  local=pathlib.Path('_site/index.html') if path.name=='index.html' and path.parent==pathlib.Path('.') else path
+                  relative=local.relative_to('_site').as_posix()
+                  url='https://akim0116-crypto.github.io/catalog-search/'+relative
+                  req=urllib.request.Request(url,headers={'Cache-Control':'no-cache'})
+                  with urllib.request.urlopen(req,timeout=30) as response:
+                      if response.read()!=local.read_bytes(): raise RuntimeError('Employee or landing file differs: '+relative)
+          else: raise RuntimeError('Invalid deployment mode')
+          print('Validated deployment:',mode,'employee:',len(a),'development:',len(b))
           PY
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -30,7 +30,7 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
    await page.locator('#clear').click();await count(2);
    if(app==='dev'){
     await page.locator('#advanced summary').click();
-    await page.locator('#maker').selectOption('Össur');await count(1);
+    await page.locator('#maker').selectOption('unknown:Össur');await count(1);
     await page.locator('#status').selectOption('');await count(2);
     await page.locator('#target').selectOption('対象：成人');await count(0);
     await page.locator('#clear').click();await count(2);
@@ -38,6 +38,26 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await page.locator('#basicMakerSelect').selectOption('Össur');await count(1);
     await page.locator('#cats').selectOption('長下肢装具');await count(0);
     await page.locator('#clear').click();await count(2);
+   }
+   if(app==='dev'){
+    const grouped=[row('d','徳武産業総合カタログ','徳武産業',['靴'],[],'最新',{brands:['あゆみ'],companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('e','あゆみ旧版','あゆみ',['靴'],[],'旧版',{companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('f','旧版専用','旧版専用',['靴'],[],'旧版')];
+    await page.unroute('**/*');
+    await page.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if(url.origin!=='https://catalog.test')return route.abort();
+      if(url.pathname.endsWith('/index.html'))return route.fulfill({contentType:'text/html',body:fs.readFileSync('dev/index.html','utf8')});
+      if(url.pathname.endsWith('/catalogs.js'))return route.fulfill({contentType:'application/javascript',body:'window.CATALOGS='+JSON.stringify(grouped)+';'});
+      return route.fulfill({status:404,body:''});
+    });
+    await page.reload();
+    await page.locator('#clear').click();
+    await count(1);
+    assert.equal(await page.locator('#maker option[value="manufacturer:tokutake"]').count(),1);
+    assert.equal(await page.locator('#maker option[value="unknown:旧版専用"]').count(),0);
+    await page.locator('#advanced summary').click();
+    await page.locator('#maker').selectOption('manufacturer:tokutake');await count(1);
+    await page.locator('#status').selectOption('');await count(2);
+    await page.locator('#clear').click();await page.locator('#q').fill('あゆみ');await count(1);
    }
    assert.deepEqual(errors,[]);
    await context.close();

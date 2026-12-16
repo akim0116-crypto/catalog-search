@@ -77,8 +77,12 @@ def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, pre
             if approval=='公開可':
                 out['title']=safe(title)
                 out['maker']=safe(maker)
-            elif preview_titles:
-                out['title']=safe(title)
+            elif preview_titles and title!=prior['title']:
+                try:
+                    out['title']=safe(title)
+                except RuntimeError:
+                    print('Title review required:',ident)
+                    if ident in verified_titles: raise
             elif ident in verified_titles:
                 if title!=verified_titles[ident]: raise RuntimeError('Verified title changed; review required')
                 out['title']=safe(title)

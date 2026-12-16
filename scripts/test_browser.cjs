@@ -45,7 +45,7 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await page.locator('#clear').click();await count(2);
    }
    if(app==='dev'){
-    const grouped=[row('d','徳武産業総合カタログ','徳武産業',['靴'],[],'最新',{brands:['あゆみ','あゆみシューズ'],aliases:['AYUMI','TOKUTAKE'],companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('e','あゆみ旧版','あゆみ',['靴'],[],'旧版',{companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('f','旧版専用','旧版専用',['靴'],[],'旧版')];
+    const grouped=[row('d','徳武産業総合カタログ','徳武産業',['靴'],[],'最新',{brands:['あゆみ','あゆみシューズ'],aliases:['AYUMI','TOKUTAKE'],companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('e','あゆみ旧版','あゆみ',['靴'],[],'旧版',{companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('f','旧版専用','旧版専用',['靴'],[],'旧版'),row('g','田沢発行資料','田沢製作所',['靴'],[],'最新',{companyGroups:[{id:'tazawa',name:'田沢製作所',reading:'たざわ',role:'publisher'}]}),row('h','田沢未確認資料','田沢製作所',['靴'],[],'最新'),row('i','English A','Alpha',['靴'],[],'最新',{companyGroups:[{id:'alpha',name:'Alpha',reading:'あるふぁ',role:'manufacturer'}]})];
     await page.unroute('**/*');
     await page.route('**/*',async route=>{
       const url=new URL(route.request().url());
@@ -56,11 +56,14 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     });
     await page.reload();
     await page.locator('#clear').click();
-    await count(1);
-    assert.equal(await page.locator('#maker option[value="manufacturer:tokutake"]').count(),1);
+    await count(4);
+    assert.deepEqual(await page.locator('#maker option').evaluateAll(es=>es.map(e=>e.value)),['','company:tazawa','company:tokutake','company:alpha']);
+    await page.locator('#maker').selectOption('company:tazawa');await count(2);
+    await page.locator('#clear').click();
+    assert.equal(await page.locator('#maker option[value="company:tokutake"]').count(),1);
     assert.equal(await page.locator('#maker option[value="unknown:旧版専用"]').count(),0);
     if(!await page.locator('#advanced').evaluate(e=>e.open))await page.locator('#advanced summary').click();
-    await page.locator('#maker').selectOption('manufacturer:tokutake');await count(1);
+    await page.locator('#maker').selectOption('company:tokutake');await count(1);
     await page.locator('#status').selectOption('');await count(2);
     for(const q of ['あゆみ','AYUMI','徳武産業','TOKUTAKE']){
       await page.locator('#clear').click();await page.locator('#q').fill(q);await count(1);

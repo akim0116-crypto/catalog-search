@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run catalog regression tests
-        run: python3 -m unittest discover -s scripts -p 'test_catalog_sync.py'
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Validate Notion data
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
@@ -35,6 +35,22 @@ jobs:
             exit 1
           fi
           python3 -m py_compile scripts/sync_catalog_dev.py
+          python3 scripts/sync_catalog_dev.py
+      - name: Validate company master integration (read only)
+        if: github.ref == 'refs/heads/catalog-maintenance-v2'
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          CATALOG_COMPANY_SEARCH: '1'
+          SYNC_WRITE: '0'
+        run: |
+          if [ -z "$NOTION_COMPANY_DATA_SOURCE_ID" ]; then
+            echo "::warning::Company data source not configured; integration tests skipped"
+            exit 0
+          fi
+          python3 scripts/backfill_catalog_distributors.py
+          python3 scripts/backfill_catalog_manufacturers.py
           python3 scripts/sync_catalog_dev.py
       - name: Verify and stage common metadata
         if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.apply)

@@ -115,7 +115,8 @@ jobs:
           PY
   deploy:
     needs: validate
-    if: needs.validate.outputs.deploy == 'true'
+    # Maintenance freeze: deployment requires a separate reviewed release change.
+    if: ${{ false }}
     permissions:
       contents: read
       pages: write

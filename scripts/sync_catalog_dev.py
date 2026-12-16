@@ -129,6 +129,15 @@ def replace_outputs(outputs):
         raise
     finally:
         for tmp in staged.values(): tmp.unlink(missing_ok=True)
+def select_baseline(dev,live,mode):
+    def index(rows):
+        result={key(r['id']):r for r in rows}
+        if len(result)!=len(rows): raise RuntimeError('Duplicate baseline ID')
+        return result
+    d,l=index(dev),index(live)
+    if mode=='preview': return live
+    if mode!='release' or d!=l: raise RuntimeError('App baselines differ; no write')
+    return dev
 def main():
     old=load_old()
     legacy=set(json.loads((ROOT/'scripts/legacy_catalog_ids.json').read_text()))
@@ -147,7 +156,9 @@ def main():
         if not cursor or cursor in seen: raise RuntimeError('Invalid cursor')
         seen.add(cursor); time.sleep(.4)
     live=json.loads((ROOT/'live/catalogs.js').read_text(encoding='utf-8').strip().removeprefix('window.CATALOGS=').removesuffix(';'))
-    if {key(r['id']):r for r in live}!={key(r['id']):r for r in old} or len(live)!=len(old): raise RuntimeError('App baselines differ; no write')
+    mode=os.getenv('CATALOG_WRITE_MODE','release')
+    if mode not in ('preview','release'): raise RuntimeError('Invalid write mode')
+    old=select_baseline(old,live,mode)
     ledger=ROOT/'scripts/retired_catalog_ids.json'
     retired=json.loads(ledger.read_text()) if ledger.exists() else {}
     if any(key(v)!=k for k,v in retired.items()): raise RuntimeError('Invalid retirement ledger')

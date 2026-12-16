@@ -17,13 +17,13 @@ const elements=new Map();
 const el=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id)};
 el('status').value='current';el('sort').value='default';
 const row=(id,title,maker,fields,parts,status,extra={})=>({id,title,maker,fields,parts,status,kinds:['製品カタログ'],size:100,link:'https://example.com/'+id,...extra});
-const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児','部位：足関節'],'最新',{aliases:['オズール'],publishers:['啓愛']}),row('b','KAFO 成人','Ottobock',['長下肢装具'],['対象：成人'],'最新'),row('c','AFO 小児 旧版','Össur',['短下肢装具'],['対象：小児'],'旧版')];
+const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児','部位：足関節'],'最新',{aliases:['オズール'],publishers:['啓愛'],makerReading:'おずーる'}),row('b','KAFO 成人','Ottobock',['長下肢装具'],['対象：成人'],'最新'),row('c','AFO 小児 旧版','Össur',['短下肢装具'],['対象：小児'],'旧版')];
 const storage=new Map();
 const context={window:{CATALOGS:data,addEventListener(){}},document:{getElementById:el,querySelector:el,createElement:()=>new Element(),addEventListener(){}},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},sessionStorage:{getItem:()=>null},navigator:{},Option:class{constructor(text,value){this.text=text;this.value=value}},console};
 vm.createContext(context);vm.runInContext(script,context);
 const count=n=>assert.equal(el('count').textContent,n+'件 / 登録 3件');
 const query=q=>{el('q').value=q;el('q').oninput()};
-count(2);query('ossur 小児');count(1);query('おずーる AFO');count(1);query('啓愛');count(1);query('KAFO');count(1);query('AFO');count(1);
+count(2);assert.equal(el('maker').options[1].value,'Össur');query('ossur 小児');count(1);query('おずーる AFO');count(1);query('啓愛');count(1);query('KAFO');count(1);query('AFO');count(1);
 if(app==='live'){
  el('basicMakerSelect').value='Ottobock';el('basicMakerSelect').onchange();count(0);
  el('clear').onclick();count(2);

@@ -15,10 +15,11 @@ def safe_company(s):
     # Company names may legitimately contain ampersands; reject markup and controls.
     if not s or len(s)>500 or re.search(r'[<>"\x00-\x1f]',s): raise RuntimeError('Unsafe company search text')
     return s
-def company_search(p, companies, display_maker=None):
+def company_search(p, companies, display_maker=None, include_groups=False):
     if display_maker is None:
         display_maker=plain(p,'メーカー','rich_text') if 'メーカー' in p else ''
     result={'aliases':[], 'brands':[], 'publishers':[], 'makerReading':''}
+    if include_groups: result['companyGroups']=[]
     def add(key, values):
         for value in values:
             value=value.strip()
@@ -36,6 +37,9 @@ def company_search(p, companies, display_maker=None):
             add('aliases',[name,legal,reading]+re.split(r'[;；]',plain(c,'別名・表記ゆれ','rich_text')))
             add('brands',re.split(r'[;；]',plain(c,'ブランド名','rich_text')))
             if field=='発行元・取扱元マスター': add('publishers',[name or legal])
+            if include_groups and (name or legal):
+                group={'id':item['id'],'name':safe_company(name or legal),'reading':safe_company(reading) if reading else '', 'role':'manufacturer' if field=='製造元マスター' else 'publisher'}
+                if group not in result['companyGroups']: result['companyGroups'].append(group)
             if reading and name and name==display_maker: result['makerReading']=safe_company(reading)
     add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))
     return result
@@ -102,7 +106,7 @@ def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, pre
         if type(size) is not int or size<=0: raise RuntimeError('Invalid size')
         out['size']=size
         if companies is not None:
-            out.update(company_search(p,companies,out['maker']))
+            out.update(company_search(p,companies,out['maker'],os.getenv('CATALOG_COMPANY_GROUPS')=='1'))
         new.append(out)
     return new
 def candidate_digest(rows):

@@ -138,7 +138,7 @@ def main():
     verified_titles=json.loads(title_manifest.read_text()) if title_manifest.exists() else {}
     if not isinstance(verified_titles,dict) or not all(isinstance(k,str) and isinstance(v,str) for k,v in verified_titles.items()): raise RuntimeError('Invalid verified title manifest')
     preview_titles=os.getenv('CATALOG_TITLE_PREVIEW')=='1'
-    if preview_titles and os.getenv('SYNC_WRITE')=='1': raise RuntimeError('Title preview cannot write')
+    if preview_titles and os.getenv('SYNC_WRITE')=='1' and not os.getenv('CATALOG_APPROVED_SHA256'): raise RuntimeError('Title preview cannot write without exact approval')
     new=build(old,pages,legacy,retired,companies,verified_titles,preview_titles)
     prev={key(r['id']):r for r in old}; nxt={key(r['id']):r for r in new}
     print('Validated approved rows:',len(new),'added:',len(nxt.keys()-prev.keys()),'removed:',len(prev.keys()-nxt.keys()),'changed:',sum(prev.get(k)!=v for k,v in nxt.items()))

@@ -11,12 +11,16 @@ def select(p,n):
 def safe(s):
     if not s or len(s)>500 or re.search(r'[<>&"\x00-\x1f]',s): raise RuntimeError('Unsafe public text')
     return s
+def safe_company(s):
+    # Company names may legitimately contain ampersands; reject markup and controls.
+    if not s or len(s)>500 or re.search(r'[<>"\x00-\x1f]',s): raise RuntimeError('Unsafe company search text')
+    return s
 def company_search(p, companies):
     result={'aliases':[], 'brands':[], 'publishers':[], 'makerReading':''}
     def add(key, values):
         for value in values:
             value=value.strip()
-            if value and value not in result[key]: result[key].append(safe(value))
+            if value and value not in result[key]: result[key].append(safe_company(value))
     for field in ('製造元マスター','発行元・取扱元マスター'):
         rel=p.get(field)
         if rel is None or rel.get('has_more'): raise RuntimeError('Incomplete company relation')
@@ -30,7 +34,7 @@ def company_search(p, companies):
             add('aliases',[name,legal,reading]+re.split(r'[;；]',plain(c,'別名・表記ゆれ','rich_text')))
             add('brands',re.split(r'[;；]',plain(c,'ブランド名','rich_text')))
             if field=='発行元・取扱元マスター': add('publishers',[name or legal])
-            elif not result['makerReading'] and reading: result['makerReading']=safe(reading)
+            elif not result['makerReading'] and reading: result['makerReading']=safe_company(reading)
     add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))
     return result
 def build(old,pages,legacy,retired=None,companies=None):

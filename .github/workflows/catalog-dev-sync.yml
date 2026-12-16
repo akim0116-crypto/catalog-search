@@ -19,9 +19,11 @@ jobs:
     outputs:
       deploy: ${{ steps.check.outputs.deploy }}
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Run catalog regression tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Run search UI simulation
@@ -59,8 +61,8 @@ jobs:
           SYNC_WRITE: '0'
         run: |
           if [ -z "$NOTION_COMPANY_DATA_SOURCE_ID" ]; then
-            echo "::warning::Company data source not configured; integration tests skipped"
-            exit 0
+            echo "::error::Company data source not configured; integration validation cannot pass"
+            exit 1
           fi
           python3 scripts/backfill_catalog_distributors.py
           python3 scripts/backfill_catalog_manufacturers.py

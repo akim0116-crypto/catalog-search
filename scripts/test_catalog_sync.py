@@ -89,6 +89,20 @@ class SyncTests(unittest.TestCase):
     def test_preview_does_not_restore_deleted(self):
         self.p['整理区分']['select']={'name':'削除候補'}
         self.assertEqual(len(build(self.old,self.pages,self.legacy,preview_titles=True)),614)
+    def test_preview_maker(self):
+        self.p['メーカー']['rich_text']=[{'plain_text':'New Maker'}]
+        self.assertEqual(build(self.old,self.pages,self.legacy)[0]['maker'],'Maker')
+        self.assertEqual(build(self.old,self.pages,self.legacy,preview_titles=True)[0]['maker'],'New Maker')
+    def test_preview_unsafe_maker(self):
+        self.p['メーカー']['rich_text']=[{'plain_text':'<script>'}]
+        self.assertEqual(build(self.old,self.pages,self.legacy,preview_titles=True)[0]['maker'],'Maker')
+        self.approval('公開可')
+        with self.assertRaises(RuntimeError):
+            build(self.old,self.pages,self.legacy,preview_titles=True)
+    def test_preview_maker_does_not_restore_deleted(self):
+        self.p['メーカー']['rich_text']=[{'plain_text':'New Maker'}]
+        self.p['整理区分']['select']={'name':'削除候補'}
+        self.assertEqual(len(build(self.old,self.pages,self.legacy,preview_titles=True)),614)
     def test_bad_link(self):
         self.p['PDFリンク']['url']='https://example.com'
         with self.assertRaises(RuntimeError): build(self.old,self.pages,self.legacy)

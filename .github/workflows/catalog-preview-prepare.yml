@@ -17,9 +17,10 @@ jobs:
           NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
           NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
           CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
           CATALOG_TITLE_PREVIEW: '1'
           CATALOG_WRITE_MODE: preview
-          CATALOG_APPROVED_SHA256: 9becd4f5c48422e27e6694408a7939ec6760a532fc4290b40bf3e1ed8e7c8cb1
+          CATALOG_APPROVED_SHA256: a769402f5c91715da79e6a543c03b0b38c36ce9d22238a5344567c39c59a0ed3
           SYNC_WRITE: '1'
         run: |
           python3 -m unittest discover -s scripts -p 'test_*.py'

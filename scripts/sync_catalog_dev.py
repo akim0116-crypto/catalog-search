@@ -163,9 +163,27 @@ def main():
         print('Candidate SHA256:',candidate_digest(new))
     if os.getenv('SYNC_WRITE')=='1':
         verify_candidate(new,os.getenv('CATALOG_APPROVED_SHA256'))
-        tmp=PATH.with_suffix('.tmp')
-        tmp.write_text('window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')
-        tmp.replace(PATH)
+        # Prepare all outputs before replacing any existing file.
+        # Git publication must commit all three together; local replacements
+        # are not a cross-file atomic transaction.
         retired.update({k:prev[k]['id'] for k in prev.keys()-nxt.keys()})
-        ledger.write_text(json.dumps(retired,ensure_ascii=False,sort_keys=True)+'\n',encoding='utf-8')
+        payload='window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
+        outputs={PATH:payload, ROOT/'live/catalogs.js':payload,
+                 ledger:json.dumps(retired,ensure_ascii=False,sort_keys=True)+'\n'}
+        originals={p:p.read_bytes() if p.exists() else None for p in outputs}
+        staged={p:p.with_suffix(p.suffix+'.pending') for p in outputs}
+        replaced=[]
+        try:
+            for p,tmp in staged.items():
+                tmp.write_text(outputs[p],encoding='utf-8')
+            for p,tmp in staged.items():
+                tmp.replace(p)
+                replaced.append(p)
+        except Exception:
+            for p in reversed(replaced):
+                if originals[p] is None: p.unlink()
+                else: p.write_bytes(originals[p])
+            raise
+        finally:
+            for tmp in staged.values(): tmp.unlink(missing_ok=True)
 if __name__=='__main__': main()

@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run catalog regression tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Run search UI simulation
+        run: node scripts/test_search_ui.cjs
       - name: Validate Notion data
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}

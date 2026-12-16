@@ -37,6 +37,8 @@ def company_search(p, companies):
             elif not result['makerReading'] and reading: result['makerReading']=safe_company(reading)
     add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))
     return result
+def excluded(p):
+    return select(p,'整理区分')=='削除候補'
 def build(old,pages,legacy,retired=None,companies=None):
     retired=dict(retired or {})
     previous={key(r['id']):r for r in old}
@@ -54,6 +56,7 @@ def build(old,pages,legacy,retired=None,companies=None):
     new=[]
     for ident in list(previous)+sorted(set(rows)-set(previous)):
         p=rows[ident]
+        if excluded(p): continue
         approval=select(p,'公開可否')
         if approval not in (None,'公開可','承認待ち','公開対象外'): raise RuntimeError('Invalid approval')
         if ident in previous and approval!='公開対象外' and approval!='公開可' and not (ident in legacy and approval is None): raise RuntimeError('Published row requires explicit exclusion')

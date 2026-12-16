@@ -2,11 +2,18 @@
 const data=window.CATALOGS||[];document.querySelector('.notice').textContent='実データ'+data.length+'件・PDFはGoogle Driveで閲覧';if(!data.length)document.querySelector('.notice').textContent='データを読み込めませんでした。通信を確認して再読み込みしてください。';
 const el=id=>document.getElementById(id);let limit=60,cat='',mode='すべて';function load(k){try{return JSON.parse(localStorage.getItem(k)||'[]')}catch{return []}}let fav=load('devFav'),hist=load('devHist');function save(){try{localStorage.setItem('devFav',JSON.stringify(fav));localStorage.setItem('devHist',JSON.stringify(hist))}catch{}}
 function norm(s){return s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/\p{Script=Latin}\p{Mark}*/gu,c=>c.normalize('NFD').replace(/\p{Mark}/gu,'')).replace(/車椅子|車いす/g,'車いす').replace(/\bkafo\b/g,'長下肢装具').replace(/\bafo\b/g,'短下肢装具')}
+const companyNames=new Map();
+const companyNameKey=n=>String(n||'').normalize('NFKC').trim().toLowerCase();
+for(const r of data)for(const g of (Array.isArray(r.companyGroups)?r.companyGroups:[])){if(!g.id||!g.name||!['manufacturer','publisher'].includes(g.role))continue;const k=companyNameKey(g.name);if(!companyNames.has(k))companyNames.set(k,new Map());companyNames.get(k).set(g.id,g);}
 const companyOptions=r=>{
- const groups=Array.isArray(r.companyGroups)?r.companyGroups:[];
- const valid=groups.filter(g=>g.id&&g.name&&['manufacturer','publisher'].includes(g.role));
- return valid.length?valid.map(g=>({key:g.role+':'+g.id,name:g.name,reading:g.reading||'',role:g.role})):
- [{key:'unknown:'+r.maker,name:r.maker||'メーカー未登録',reading:r.makerReading||'',role:'unknown'}];
+ const groups=(Array.isArray(r.companyGroups)?r.companyGroups:[]).filter(g=>g.id&&g.name&&['manufacturer','publisher'].includes(g.role));
+ const options=new Map(groups.map(g=>['company:'+g.id,{key:'company:'+g.id,name:g.name,reading:g.reading||''}]));
+ if(!groups.some(g=>g.role==='manufacturer')){
+  const matches=companyNames.get(companyNameKey(r.maker));
+  if(matches?.size===1){const g=matches.values().next().value;options.set('company:'+g.id,{key:'company:'+g.id,name:g.name,reading:g.reading||''});}
+  else if(!groups.length||r.maker&&!groups.some(g=>companyNameKey(g.name)===companyNameKey(r.maker)))options.set('unknown:'+r.maker,{key:'unknown:'+r.maker,name:r.maker||'メーカー未登録',reading:r.makerReading||''});
+ }
+ return [...options.values()];
 };
 const companyIndex=new Map(data.map(r=>[r.id,companyOptions(r)]));
 function companyGroupCmp(a,b){const jp=t=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t);const aj=jp(a.name),bj=jp(b.name);return Number(!aj)-Number(!bj)||(aj?(a.reading||a.name).localeCompare(b.reading||b.name,'ja',{numeric:true,sensitivity:'base'}):a.name.localeCompare(b.name,'en',{numeric:true,sensitivity:'base'}))||a.name.localeCompare(b.name,'ja');}
@@ -26,13 +33,7 @@ function updateCompanyOptions(){
  }
  if(selected&&!options.has(selected)){for(const groups of companyIndex.values()){const g=groups.find(g=>g.key===selected);if(g){options.set(g.key,g);break;}}}
  select.replaceChildren(new Option('すべてのメーカー',''));
- for(const [role,label] of [['manufacturer','製造元'],['publisher','発行元・取扱元'],['unknown','製造元未確認']]){
-  const items=[...options.values()].filter(g=>g.role===role).sort((a,b)=>companyGroupCmp(a,b));
-  if(!items.length)continue;
-  const group=document.createElement('optgroup');group.label=label;
-  for(const g of items)group.append(new Option(g.name,g.key));
-  select.append(group);
- }
+ for(const g of [...options.values()].sort(companyGroupCmp))select.append(new Option(g.name,g.key));
  select.value=options.has(selected)?selected:'';
 }
 const targetTag=t=>/^(対象[：:]|小児$|成人$|高齢者?$)/.test(t);const extraNames=r=>[...(Array.isArray(r.aliases)?r.aliases:[]),...(Array.isArray(r.brands)?r.brands:[]),...(Array.isArray(r.publishers)?r.publishers:[]),r.makerReading||''];const readings=new Map();for(const r of data){if(r.makerReading&&!readings.has(r.maker))readings.set(r.maker,r.makerReading)}const makerCmp=(a,b)=>{const x=readings.get(a)||a,y=readings.get(b)||b;const jp=t=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(t);return Number(!jp(x))-Number(!jp(y))||x.localeCompare(y,'ja',{numeric:true,sensitivity:'base'})||a.localeCompare(b,'ja')};const searchIndex=new Map(data.map(r=>[r.id,norm([r.title,r.maker,...extraNames(r),...r.fields,...r.parts,...r.kinds,r.status].join(' '))]));let layout='cards';try{layout=localStorage.getItem('devLayout')||'cards'}catch{};function button(parent,label,active,fn){const b=document.createElement('button');b.textContent=label;b.className=active?'active':'';b.onclick=fn;parent.append(b)}

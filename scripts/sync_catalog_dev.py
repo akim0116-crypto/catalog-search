@@ -11,7 +11,29 @@ def select(p,n):
 def safe(s):
     if not s or len(s)>500 or re.search(r'[<>&"\x00-\x1f]',s): raise RuntimeError('Unsafe public text')
     return s
-def build(old,pages,legacy,retired=None):
+def company_search(p, companies):
+    result={'aliases':[], 'brands':[], 'publishers':[], 'makerReading':''}
+    def add(key, values):
+        for value in values:
+            value=value.strip()
+            if value and value not in result[key]: result[key].append(safe(value))
+    for field in ('製造元マスター','発行元・取扱元マスター'):
+        rel=p.get(field)
+        if rel is None or rel.get('has_more'): raise RuntimeError('Incomplete company relation')
+        for item in rel['relation']:
+            c=companies.get(item['id'])
+            if c is None: raise RuntimeError('Missing linked company')
+            if select(c,'名称確認状況')!='確認済み': continue
+            name=plain(c,'検索表示名','rich_text')
+            legal=plain(c,'会社名','title')
+            reading=plain(c,'読み仮名','rich_text')
+            add('aliases',[name,legal,reading]+re.split(r'[;；]',plain(c,'別名・表記ゆれ','rich_text')))
+            add('brands',re.split(r'[;；]',plain(c,'ブランド名','rich_text')))
+            if field=='発行元・取扱元マスター': add('publishers',[name or legal])
+            elif not result['makerReading'] and reading: result['makerReading']=safe(reading)
+    add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))
+    return result
+def build(old,pages,legacy,retired=None,companies=None):
     retired=dict(retired or {})
     previous={key(r['id']):r for r in old}
     if len(previous)!=len(old) or len(legacy)!=615: raise RuntimeError('Invalid baseline')
@@ -57,6 +79,8 @@ def build(old,pages,legacy,retired=None):
         size=p['ファイルサイズ（bytes）']['number']
         if type(size) is not int or size<=0: raise RuntimeError('Invalid size')
         out['size']=size
+        if companies is not None:
+            out.update(company_search(p,companies))
         new.append(out)
     return new
 def main():
@@ -81,7 +105,12 @@ def main():
     ledger=ROOT/'scripts/retired_catalog_ids.json'
     retired=json.loads(ledger.read_text()) if ledger.exists() else {}
     if any(key(v)!=k for k,v in retired.items()): raise RuntimeError('Invalid retirement ledger')
-    new=build(old,pages,legacy,retired)
+    companies=None
+    if os.getenv('CATALOG_COMPANY_SEARCH')=='1':
+        from backfill_catalog_distributors import query
+        company_pages=query(os.environ['NOTION_COMPANY_DATA_SOURCE_ID'])
+        companies={p['id']:p['properties'] for p in company_pages}
+    new=build(old,pages,legacy,retired,companies)
     prev={key(r['id']):r for r in old}; nxt={key(r['id']):r for r in new}
     print('Validated approved rows:',len(new),'added:',len(nxt.keys()-prev.keys()),'removed:',len(prev.keys()-nxt.keys()),'changed:',sum(prev.get(k)!=v for k,v in nxt.items()))
     if os.getenv('SYNC_WRITE')=='1':

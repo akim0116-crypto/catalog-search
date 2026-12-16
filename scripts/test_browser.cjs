@@ -33,6 +33,11 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await page.locator('#maker').selectOption('unknown:Össur');await count(1);
     await page.locator('#status').selectOption('');await count(2);
     await page.locator('#target').selectOption('対象：成人');await count(0);
+    assert.equal(await page.locator('#maker').inputValue(),'unknown:Össur');
+    assert.equal(await page.locator('#maker option[value="unknown:Ottobock"]').count(),1);
+    await page.locator('#clear').click();await count(2);
+    await page.locator('#q').fill('KAFO');await count(1);
+    assert.equal(await page.locator('#maker option[value="unknown:Össur"]').count(),0);
     await page.locator('#clear').click();await count(2);
    }else{
     await page.locator('#basicMakerSelect').selectOption('Össur');await count(1);
@@ -54,7 +59,7 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await count(1);
     assert.equal(await page.locator('#maker option[value="manufacturer:tokutake"]').count(),1);
     assert.equal(await page.locator('#maker option[value="unknown:旧版専用"]').count(),0);
-    await page.locator('#advanced summary').click();
+    if(!await page.locator('#advanced').evaluate(e=>e.open))await page.locator('#advanced summary').click();
     await page.locator('#maker').selectOption('manufacturer:tokutake');await count(1);
     await page.locator('#status').selectOption('');await count(2);
     await page.locator('#clear').click();await page.locator('#q').fill('あゆみ');await count(1);

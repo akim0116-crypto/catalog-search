@@ -30,6 +30,12 @@ class SearchTests(unittest.TestCase):
             self.assertIn(s,out["aliases"])
         self.assertEqual(out["publishers"],["啓愛義肢材料販売"])
         self.assertIn("ProductBrand",out["brands"])
+    def test_ampersand_company(self):
+        p={"製造元マスター":{"relation":[]},"発行元・取扱元マスター":{"relation":[]},"資料記載ブランド":txt("LaunchPad O&P")}
+        self.assertIn("LaunchPad O&P",company_search(p,{})["brands"])
+    def test_markup_rejected(self):
+        p={"製造元マスター":{"relation":[]},"発行元・取扱元マスター":{"relation":[]},"資料記載ブランド":txt("<script>")}
+        with self.assertRaises(RuntimeError): company_search(p,{})
     def test_missing_company(self):
         p={"製造元マスター":{"relation":[{"id":A}]},"発行元・取扱元マスター":{"relation":[]},"資料記載ブランド":txt("")}
         with self.assertRaises(RuntimeError): company_search(p,{})

@@ -11,3 +11,12 @@ class DeletionCandidateTests(unittest.TestCase):
             self.assertFalse(excluded({'整理区分':{'select':{'name':name} if name else None}}))
     def test_missing_property_fails_closed(self):
         with self.assertRaises(KeyError): excluded({})
+    def test_explicit_exclusion_of_legacy_rows(self):
+        legacy={str(i) for i in range(615)}
+        pages=[{'properties':{'DriveファイルID':{'rich_text':[{'plain_text':i}]},'整理区分':{'select':{'name':'継続掲載'}},'公開可否':{'select':{'name':'公開対象外'}}}} for i in legacy]
+        self.assertEqual(build([],pages,legacy),[])
+    def test_invalid_approval_not_hidden_by_deletion_candidate(self):
+        legacy={str(i) for i in range(615)}
+        pages=[{'properties':{'DriveファイルID':{'rich_text':[{'plain_text':i}]},'整理区分':{'select':{'name':'削除候補'}},'公開可否':{'select':{'name':'invalid'}}}} for i in legacy]
+        with self.assertRaisesRegex(RuntimeError,'Invalid approval'):
+            build([],pages,legacy)

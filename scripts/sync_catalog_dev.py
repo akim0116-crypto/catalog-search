@@ -100,6 +100,13 @@ def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, pre
             out.update(company_search(p,companies))
         new.append(out)
     return new
+def candidate_digest(rows):
+    import hashlib
+    payload=json.dumps(rows,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
+    return hashlib.sha256(payload).hexdigest()
+def verify_candidate(rows, expected):
+    if not expected or not re.fullmatch(r'[a-f0-9]{64}',expected) or candidate_digest(rows)!=expected:
+        raise RuntimeError('Candidate differs from approved fingerprint; no write')
 def main():
     old=load_old()
     legacy=set(json.loads((ROOT/'scripts/legacy_catalog_ids.json').read_text()))
@@ -147,10 +154,9 @@ def main():
     if preview_titles:
         # Emit a deterministic fingerprint of the exact reviewed candidate dataset.
         # No names or other metadata are written to logs or public files.
-        import hashlib
-        payload=json.dumps(new,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
-        print('Candidate SHA256:',hashlib.sha256(payload).hexdigest())
+        print('Candidate SHA256:',candidate_digest(new))
     if os.getenv('SYNC_WRITE')=='1':
+        verify_candidate(new,os.getenv('CATALOG_APPROVED_SHA256'))
         tmp=PATH.with_suffix('.tmp')
         tmp.write_text('window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n',encoding='utf-8')
         tmp.replace(PATH)

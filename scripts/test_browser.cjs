@@ -1,14 +1,15 @@
-const {chromium}=require('playwright');
+const {chromium,webkit}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const row=(id,title,maker,fields,parts,status,extra={})=>({id,title,maker,fields,parts,status,kinds:['製品カタログ'],size:100,link:'https://example.com/'+id,...extra});
 const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'],'最新',{aliases:['オズール'],publishers:['啓愛'],makerReading:'おずーる'}),row('b','KAFO 成人','Ottobock',['長下肢装具'],['対象：成人'],'最新'),row('c','AFO 小児 旧版','Össur',['短下肢装具'],['対象：小児'],'旧版')];
 (async()=>{
- const browser=await chromium.launch({headless:true});
+ for(const [engine,launcher] of [['chromium',chromium],['webkit',webkit]]){
+ const browser=await launcher.launch({headless:true});
  try{
  for(const app of ['dev','live']){
   for(const width of [390,1024]){
-   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
+   const context=await browser.newContext({viewport:{width,height:844},hasTouch:width===390,serviceWorkers:'block'});
    const page=await context.newPage();
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',async route=>{
@@ -40,8 +41,9 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
    }
    assert.deepEqual(errors,[]);
    await context.close();
-   console.log('Browser search passed:',app,width);
+   console.log('Browser search passed:',engine,app,width);
   }
  }
  }finally{await browser.close();}
+ }
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -13,10 +13,17 @@ function updateCompanyOptions(){
  const select=el('maker'), selected=select.value;
  const status=el('status').value;
  const options=new Map();
+ const terms=norm(el('q').value).trim().split(/\s+/).filter(Boolean);
  for(const r of data){
   if(status&&(status==='current'?r.status==='旧版':r.status!==status))continue;
+  if(cat&&!r.fields.includes(cat))continue;
+  if(['target','part'].some(id=>el(id).value&&!r.parts.includes(el(id).value)))continue;
+  if(el('kind').value&&!r.kinds.includes(el('kind').value))continue;
+  if(!terms.every(t=>searchIndex.get(r.id).includes(t)))continue;
+  if(mode!=='すべて'&&!(mode==='お気に入り'?fav:hist).includes(r.id))continue;
   for(const g of companyIndex.get(r.id))options.set(g.key,g);
  }
+ if(selected&&!options.has(selected)){for(const groups of companyIndex.values()){const g=groups.find(g=>g.key===selected);if(g){options.set(g.key,g);break;}}}
  select.replaceChildren(new Option('すべてのメーカー',''));
  for(const [role,label] of [['manufacturer','製造元'],['publisher','発行元・取扱元'],['unknown','製造元未確認']]){
   const items=[...options.values()].filter(g=>g.role===role).sort((a,b)=>(a.reading||a.name).localeCompare(b.reading||b.name,'ja',{numeric:true,sensitivity:'base'})||a.name.localeCompare(b.name,'ja'));

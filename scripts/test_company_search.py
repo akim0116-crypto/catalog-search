@@ -30,6 +30,14 @@ class SearchTests(unittest.TestCase):
             self.assertIn(s,out["aliases"])
         self.assertEqual(out["publishers"],["啓愛義肢材料販売"])
         self.assertIn("ProductBrand",out["brands"])
+    def test_group_search_terms_keep_distributor_role(self):
+        p={"製造元マスター":{"relation":[]},"発行元・取扱元マスター":{"relation":[{"id":A}]},"資料記載ブランド":txt("ProductBrand")}
+        group,=company_search(p,{A:company()["properties"]},include_groups=True)["companyGroups"]
+        self.assertEqual(group["role"],"publisher")
+        self.assertIn("Keiai",group["aliases"])
+        self.assertEqual(group["brands"],["TestBrand"])
+        self.assertEqual(group["reading"],"けいあい")
+
     def test_reading_matches_display_company(self):
         p={"メーカー":txt("啓愛義肢材料販売"),"製造元マスター":{"relation":[]},"発行元・取扱元マスター":{"relation":[{"id":A}]},"資料記載ブランド":txt("")}
         self.assertEqual(company_search(p,{A:company()["properties"]})["makerReading"],"けいあい")

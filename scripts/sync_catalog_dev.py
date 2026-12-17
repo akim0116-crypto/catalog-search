@@ -34,11 +34,18 @@ def company_search(p, companies, display_maker=None, include_groups=False):
             name=plain(c,'検索表示名','rich_text')
             legal=plain(c,'会社名','title')
             reading=plain(c,'読み仮名','rich_text')
-            add('aliases',[name,legal,reading]+re.split(r'[;；]',plain(c,'別名・表記ゆれ','rich_text')))
-            add('brands',re.split(r'[;；]',plain(c,'ブランド名','rich_text')))
+            aliases=[legal]+re.split(r'[;；]',plain(c,'別名・表記ゆれ','rich_text'))
+            brands=re.split(r'[;；]',plain(c,'ブランド名','rich_text'))
+            add('aliases',[name,legal,reading]+aliases[1:])
+            add('brands',brands)
             if field=='発行元・取扱元マスター': add('publishers',[name or legal])
             if include_groups and (name or legal):
                 group={'id':item['id'],'name':safe_company(name or legal),'reading':safe_company(reading) if reading else '', 'role':'manufacturer' if field=='製造元マスター' else 'publisher'}
+                # Keep role provenance for keyword matches without guessing from flat aliases.
+                for field_name,values in [('aliases',aliases),('brands',brands)]:
+                    terms=list(dict.fromkeys(safe_company(v.strip()) for v in values
+                                             if v.strip() and v.strip() not in (group['name'],group['reading'])))
+                    if terms: group[field_name]=terms
                 if group not in result['companyGroups']: result['companyGroups'].append(group)
             if reading and name and name==display_maker: result['makerReading']=safe_company(reading)
     add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))

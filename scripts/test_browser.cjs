@@ -46,7 +46,7 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await page.locator('#clear').click();await count(2);
    }
    if(app==='dev'){
-    const grouped=[row('d','徳武産業総合カタログ','徳武産業',['靴'],[],'最新',{brands:['あゆみ','あゆみシューズ'],aliases:['AYUMI','TOKUTAKE'],companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('e','あゆみ旧版','あゆみ',['靴'],[],'旧版',{companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('f','旧版専用','旧版専用',['靴'],[],'旧版'),row('g','田沢発行資料','田沢製作所',['靴'],[],'最新',{companyGroups:[{id:'tazawa',name:'田沢製作所',reading:'たざわ',role:'publisher'}]}),row('h','田沢未確認資料','田沢製作所',['靴'],[],'最新'),row('i','English A','Alpha',['靴'],[],'最新',{companyGroups:[{id:'alpha',name:'Alpha',reading:'あるふぁ',role:'manufacturer'}]})];
+    const grouped=[row('d','徳武産業総合カタログ','徳武産業',['靴'],[],'最新',{brands:['あゆみ','あゆみシューズ'],aliases:['AYUMI','TOKUTAKE'],companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('e','あゆみ旧版','あゆみ',['靴'],[],'旧版',{companyGroups:[{id:'tokutake',name:'徳武産業',reading:'とくたけさんぎょう',role:'manufacturer'}]}),row('f','旧版専用','旧版専用',['靴'],[],'旧版'),row('g','装具資料','Alpha',['靴'],[],'最新',{companyGroups:[{id:'tazawa',name:'田沢製作所',reading:'たざわ',role:'publisher',aliases:['TAZAWA'],brands:['Push']},{id:'alpha',name:'Alpha',role:'manufacturer'}]}),row('h','田沢未確認資料','田沢製作所',['靴'],[],'最新'),row('i','English A','Beta',['靴'],[],'最新',{companyGroups:[{id:'beta',name:'Beta',reading:'あ',role:'manufacturer'},{id:'beta',name:'Beta',role:'publisher'}]})];
     await page.unroute('**/*');
     await page.route('**/*',async route=>{
       const url=new URL(route.request().url());
@@ -59,9 +59,20 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await page.reload();
     await page.locator('#clear').click();
     await count(4);
-    assert.deepEqual(await page.locator('#maker option').evaluateAll(es=>es.map(e=>e.value)),['','company:tazawa','company:tokutake','company:alpha']);
+    assert.deepEqual(await page.locator('#maker option').evaluateAll(es=>es.map(e=>e.value)),['','company:tazawa','company:tokutake','company:alpha','company:beta']);
     if(!await page.locator('#advanced').evaluate(e=>e.open))await page.locator('#advanced summary').click();
     await page.locator('#maker').selectOption('company:tazawa');await count(2);
+    const notes=page.locator('#results .publishername');
+    assert.deepEqual(await notes.allTextContents(),['取扱元：田沢製作所']);
+    for(const q of ['田沢製作所','タザワ','tazawa','Ｐｕｓｈ','Push 装具']){
+      await page.locator('#clear').click();
+      await page.locator('#q').fill(q);await count(q==='田沢製作所'?2:1);
+      assert.deepEqual(await notes.allTextContents(),['取扱元：田沢製作所']);
+    }
+    for(const q of ['Alpha','Beta','とくたけさんぎょう']){
+      await page.locator('#q').fill(q);await count(1);
+      assert.equal(await notes.count(),0);
+    }
     await page.locator('#clear').click();
     assert.equal(await page.locator('#maker option[value="company:tokutake"]').count(),1);
     assert.equal(await page.locator('#maker option[value="unknown:旧版専用"]').count(),0);

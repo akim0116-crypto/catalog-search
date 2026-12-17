@@ -54,7 +54,8 @@ jobs:
               for path in [pathlib.Path('index.html'), *pathlib.Path('_site/live').glob('*')]:
                   local=pathlib.Path('_site/index.html') if path.name=='index.html' and path.parent==pathlib.Path('.') else path
                   relative=local.relative_to('_site').as_posix()
-                  url='https://akim0116-crypto.github.io/catalog-search/'+relative
+                  owner, repo = os.environ['GITHUB_REPOSITORY'].split('/', 1)
+                  url=f'https://{owner.lower()}.github.io/{repo}/'+relative
                   req=urllib.request.Request(url,headers={'Cache-Control':'no-cache'})
                   with urllib.request.urlopen(req,timeout=30) as response:
                       if response.read()!=local.read_bytes(): raise RuntimeError('Employee or landing file differs: '+relative)

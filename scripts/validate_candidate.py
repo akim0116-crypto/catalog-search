@@ -1,4 +1,5 @@
 """Manual maintenance audit. Only aggregate results leave the temporary directory."""
+from collections import Counter
 import contextlib
 import csv
 import json
@@ -49,12 +50,15 @@ def audit(directory, old, rows, properties):
     exported = load(candidate)
     if exported != current:
         raise ValueError("Export mismatch")
-    flagged = {ident for ident, _ in issues(exported, checks)}
+    findings = list(issues(exported, checks))
+    flagged = {ident for ident, _ in findings}
+    reason_counts = dict(sorted(Counter(reason for _, reason in findings).items()))
     summary = dict(count=len(current), baseline=len(previous),
                    added=len(current.keys() - previous.keys()),
                    removed=len(previous.keys() - current.keys()),
                    changed=sum(previous[i] != current[i] for i in previous.keys() & current.keys()),
-                   review_required=len(flagged), sha256=sync.candidate_digest(rows))
+                   review_required=len(flagged), review_reason_counts=reason_counts,
+                   sha256=sync.candidate_digest(rows))
     (directory / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
     return summary
 

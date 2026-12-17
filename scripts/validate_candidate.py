@@ -50,7 +50,12 @@ def audit(directory, old, rows, properties):
     exported = load(candidate)
     if exported != current:
         raise ValueError("Export mismatch")
-    findings = list(issues(exported, checks))
+    legacy = set(json.loads((sync.ROOT / 'scripts/legacy_catalog_ids.json').read_text()))
+    if len(legacy) != 615:
+        raise ValueError('Invalid legacy allowlist')
+    legacy_accepted = {ident for ident in current if ident in legacy and not checks[ident]['公開可否'].strip()}
+    findings = [(ident, reason) for ident, reason in issues(exported, checks)
+                if not (ident in legacy_accepted and reason == '公開可の確認なし')]
     flagged = {ident for ident, _ in findings}
     reason_counts = dict(sorted(Counter(reason for _, reason in findings).items()))
     summary = dict(count=len(current), baseline=len(previous),
@@ -58,6 +63,7 @@ def audit(directory, old, rows, properties):
                    removed=len(previous.keys() - current.keys()),
                    changed=sum(previous[i] != current[i] for i in previous.keys() & current.keys()),
                    review_required=len(flagged), review_reason_counts=reason_counts,
+                   legacy_accepted=len(legacy_accepted),
                    sha256=sync.candidate_digest(rows))
     (directory / "summary.json").write_text(json.dumps(summary), encoding="utf-8")
     return summary

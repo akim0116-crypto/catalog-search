@@ -15,7 +15,7 @@ for (const [app,rows,extended] of [['dev',data.filter(companies.current),true],[
  for(const row of rows) for(const g of model.index.get(row.id)) counts.set(g.key,(counts.get(g.key)||0)+1);
  const labels=new Map();
  for(const g of options) {const k=companies.key(g.name);labels.set(k,(labels.get(k)||0)+1);}
- makerAudits[app]={app,rows:rows.length,options:options.length,noMaker:rows.filter(r=>!model.index.get(r.id).length).length,duplicates:[...labels].filter(x=>x[1]>1),items:options.map(g=>({name:g.name,reading:g.reading,conflict:!!g.conflict,count:counts.get(g.key)}))};
+ makerAudits[app]={app,rows:rows.length,options:options.length,noMaker:rows.filter(r=>!model.index.get(r.id).length).length,noMakerRows:rows.filter(r=>!model.index.get(r.id).length).map(r=>({id:r.id,maker:r.maker,title:r.title,name:r.name,companyGroups:r.companyGroups})),duplicates:[...labels].filter(x=>x[1]>1),items:options.map(g=>({name:g.name,reading:g.reading,conflict:!!g.conflict,count:counts.get(g.key)}))};
 }
 const expected=data.filter(group);
 assert.ok(expected.length>0);

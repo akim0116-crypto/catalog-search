@@ -68,6 +68,7 @@ jobs:
           CATALOG_COMPANY_SEARCH: '1'
           CATALOG_COMPANY_GROUPS: '1'
           CATALOG_TITLE_PREVIEW: '1'
+          CATALOG_CANDIDATE_UI: '1'
         run: python3 -B scripts/validate_candidate.py
       - name: Validate Notion data
         if: inputs.audit_candidate != true

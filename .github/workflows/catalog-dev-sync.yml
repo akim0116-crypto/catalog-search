@@ -136,7 +136,8 @@ jobs:
           import pathlib, urllib.request, os, time
           changed=False
           for app in ('live','dev'):
-              url=f'https://akim0116-crypto.github.io/catalog-search/{app}/catalogs.js?sync={time.time_ns()}'
+              owner, repo = os.environ['GITHUB_REPOSITORY'].split('/', 1)
+              url=f'https://{owner.lower()}.github.io/{repo}/{app}/catalogs.js?sync={time.time_ns()}'
               try:
                   with urllib.request.urlopen(url,timeout=30) as response:
                       remote=response.read()

@@ -75,6 +75,12 @@ def main():
     with tempfile.TemporaryDirectory(prefix="catalog-audit-", dir="/tmp") as tmp:
         with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink):
             summary = audit(Path(tmp), *sync.main())
+        if not summary["review_required"]:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("NOTION_")}
+            result = subprocess.run(["node", "scripts/test_candidate_browser.cjs", str(Path(tmp) / "candidate.json")], cwd=sync.ROOT, env=env, capture_output=True, text=True)
+            if result.returncode:
+                raise RuntimeError("Candidate UI validation failed")
+            summary["ui"] = json.loads(result.stdout)
     print(json.dumps(summary, sort_keys=True))
     return int(bool(summary["review_required"]))
 

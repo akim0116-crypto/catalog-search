@@ -41,7 +41,7 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     assert.equal(await page.locator('#maker option[value="unknown:Össur"]').count(),0);
     await page.locator('#clear').click();await count(2);
    }else{
-    await page.locator('#basicMakerSelect').selectOption('Össur');await count(1);
+    await page.locator('#basicMakerSelect').selectOption('unknown:Össur');await count(1);
     await page.locator('#cats').selectOption('長下肢装具');await count(0);
     await page.locator('#clear').click();await count(2);
    }

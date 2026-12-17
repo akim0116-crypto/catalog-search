@@ -47,6 +47,23 @@ class CandidateTests(unittest.TestCase):
             self.assertEqual(json.loads(output.getvalue())["review_required"], expected)
             self.assertFalse(paths[0].exists())
 
+    def test_legacy_approval_exception_is_narrow(self):
+        legacy = set(json.loads((sync.ROOT / "scripts/legacy_catalog_ids.json").read_text()))
+        ident = sorted(legacy)[0]
+        for name, approval, category, expected in [
+            (ident, None, "継続掲載", 0),
+            (ident, "承認待ち", "継続掲載", 1),
+            (ident, None, "削除候補", 1),
+            (ident, None, "不明", 1),
+            ("not_in_legacy_test", None, "継続掲載", 1),
+        ]:
+            p = page(name, "公開可")["properties"]
+            p["公開可否"]["select"] = {"name": approval} if approval else None
+            p["整理区分"]["select"]["name"] = category
+            with self.subTest(name=name, approval=approval, category=category), tempfile.TemporaryDirectory() as tmp:
+                result = audit.audit(Path(tmp), [], [{"id": name}], {name: p})
+                self.assertEqual(result["review_required"], expected)
+
     def test_cleanup_on_failure(self):
         paths = []
         def fail(directory, *args):

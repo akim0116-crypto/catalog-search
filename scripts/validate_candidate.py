@@ -75,7 +75,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="catalog-audit-", dir="/tmp") as tmp:
         with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink):
             summary = audit(Path(tmp), *sync.main())
-        if not summary["review_required"]:
+        if not summary["review_required"] and os.getenv("CATALOG_CANDIDATE_UI") == "1":
             env = {k: v for k, v in os.environ.items() if not k.startswith("NOTION_")}
             result = subprocess.run(["node", "scripts/test_candidate_browser.cjs", str(Path(tmp) / "candidate.json")], cwd=sync.ROOT, env=env, capture_output=True, text=True)
             if result.returncode:

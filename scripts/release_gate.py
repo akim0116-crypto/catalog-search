@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from delivery import employee, verify_pair
 from sync_catalog_dev import key, replace_outputs, verify_candidate
 
 COUNT = 595
@@ -22,28 +23,61 @@ def read(path):
     return json.loads(text[len("window.CATALOGS="):-1])
 
 
+# Set only after separate human approval of BOTH projected files.
+APPROVED_DELIVERY = None
+
+
+def check_delivery(dev, live):
+    verify_pair(dev, live)
+    if APPROVED_DELIVERY is None:
+        raise RuntimeError("Split catalog counts and digests await approval")
+    for app, rows in (("dev", dev), ("live", live)):
+        count, digest = APPROVED_DELIVERY[app]
+        if len(rows) != count:
+            raise ValueError("Unexpected delivery count")
+        verify_candidate(rows, digest)
+
+
+def verify_baseline(root):
+    dev, live = [read(root / app / "catalogs.js") for app in ("dev", "live")]
+    if dev == live:
+        check(dev)  # Only the immutable #88 snapshot may use the old format.
+    else:
+        check_delivery(dev, live)
+
+
 def verify_site(root):
-    for app in ("dev", "live"):
-        check(read(root / app / "catalogs.js"))
+    dev, live = [read(root / app / "catalogs.js") for app in ("dev", "live")]
+    check_delivery(dev, live)
     ledger = json.loads((root / "scripts/retired_catalog_ids.json").read_text())
-    active = {key(r["id"]) for r in read(root / "live/catalogs.js")}
+    active = {key(r["id"]) for r in dev}
     if not ledger or any(key(v) != k or k in active for k, v in ledger.items()):
         raise ValueError("Invalid retirement ledger")
 
 
 def stage(root, rows):
-    check(rows)
+    check_delivery(rows, employee(rows))
     paths = [root / app / "catalogs.js" for app in ("dev", "live")]
     ledger = root / "scripts/retired_catalog_ids.json"
+    previous = read(paths[0])
     if ledger.exists():
-        raise ValueError("Expected the original baseline without a ledger")
-    for path in paths:
-        previous = read(path)
-        verify_candidate(previous, BASELINE)
+        if previous == rows and read(paths[1]) == employee(rows):
+            raise ValueError("Delivery already staged")
+        check(previous)
+        check(read(paths[1]))
+        retired = json.loads(ledger.read_text())
+        if not retired or any(key(v) != k for k,v in retired.items()):
+            raise ValueError("Invalid baseline ledger")
+    else:
+        for path in paths:
+            verify_candidate(read(path), BASELINE)
+        retired = {}
     active = {key(r["id"]) for r in rows}
-    retired = {key(r["id"]): r["id"] for r in previous if key(r["id"]) not in active}
-    payload = "window.CATALOGS=" + json.dumps(rows, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    replace_outputs({paths[0]: payload, paths[1]: payload,
+    retired.update({key(r["id"]): r["id"] for r in previous if key(r["id"]) not in active})
+    retired = {k:v for k,v in retired.items() if k not in active}
+    def payload(records):
+        return "window.CATALOGS=" + json.dumps(records, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    replace_outputs({paths[0]: payload(rows), paths[1]: payload(employee(rows)),
                      ledger: json.dumps(retired, sort_keys=True) + "\n"})
     verify_site(root)
 

@@ -22,6 +22,7 @@ jobs:
           rows=[row('test-a','AFO 小児','Össur','短下肢装具','対象：小児','最新',aliases=['オズール'],publishers=['啓愛'],makerReading='おずーる'),row('test-b','KAFO 成人','Ottobock','長下肢装具','対象：成人','最新'),row('test-c','AFO 小児 旧版','Össur','短下肢装具','対象：小児','旧版')]
           for app in ('dev','live'):
               html=pathlib.Path(app,'index.html').read_text(encoding='utf-8')
+              html=html.replace('<script src="../company.js"></script>', '<script>'+pathlib.Path('company.js').read_text()+'</script>')
               html,n=re.subn(r'<script\s+src=["\x27](?:\./)?catalogs\.js(?:\?[^"\x27]*)?["\x27]\s*></script>',lambda m:'<script>window.CATALOGS='+json.dumps(rows,ensure_ascii=False)+';</script>',html)
               if n!=1: raise RuntimeError('Unexpected catalog script reference')
               html=html.replace('<body>','<body><div style="padding:8px;background:#fff4ce;color:#222;text-align:center">TEST — 架空データ・公開前操作確認</div>',1)

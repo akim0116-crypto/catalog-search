@@ -6,6 +6,16 @@ const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const employee=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
 assert.deepEqual(employee,data.filter(companies.current));
 const group=r=>(r.companyGroups||[]).find(g=>g.name==='田沢製作所'&&g.role==='publisher');
+// Read-only audit of the actual candidate, not the committed baseline.
+for (const [app,rows,extended] of [['dev',data.filter(companies.current),true],['live',employee,false]]) {
+ const model=companies.create(app==='dev'?data:employee,extended);
+ const options=model.options(rows);
+ const counts=new Map();
+ for(const row of rows) for(const g of model.index.get(row.id)) counts.set(g.key,(counts.get(g.key)||0)+1);
+ const labels=new Map();
+ for(const g of options) {const k=companies.key(g.name);labels.set(k,(labels.get(k)||0)+1);}
+ console.log('MAKER_AUDIT '+JSON.stringify({app,rows:rows.length,options:options.length,noMaker:rows.filter(r=>!model.index.get(r.id).length).length,duplicates:[...labels].filter(x=>x[1]>1),items:options.map(g=>({name:g.name,reading:g.reading,conflict:!!g.conflict,count:counts.get(g.key)}))}));
+}
 const expected=data.filter(group);
 assert.ok(expected.length>0);
 (async()=>{

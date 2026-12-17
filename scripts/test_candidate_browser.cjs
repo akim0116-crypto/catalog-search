@@ -6,6 +6,7 @@ const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const employee=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
 assert.deepEqual(employee,data.filter(companies.current));
 const group=r=>(r.companyGroups||[]).find(g=>g.name==='田沢製作所'&&g.role==='publisher');
+const makerAudits = {};
 // Read-only audit of the actual candidate, not the committed baseline.
 for (const [app,rows,extended] of [['dev',data.filter(companies.current),true],['live',employee,false]]) {
  const model=companies.create(app==='dev'?data:employee,extended);
@@ -14,7 +15,7 @@ for (const [app,rows,extended] of [['dev',data.filter(companies.current),true],[
  for(const row of rows) for(const g of model.index.get(row.id)) counts.set(g.key,(counts.get(g.key)||0)+1);
  const labels=new Map();
  for(const g of options) {const k=companies.key(g.name);labels.set(k,(labels.get(k)||0)+1);}
- console.log('MAKER_AUDIT '+JSON.stringify({app,rows:rows.length,options:options.length,noMaker:rows.filter(r=>!model.index.get(r.id).length).length,duplicates:[...labels].filter(x=>x[1]>1),items:options.map(g=>({name:g.name,reading:g.reading,conflict:!!g.conflict,count:counts.get(g.key)}))}));
+ makerAudits[app]={app,rows:rows.length,options:options.length,noMaker:rows.filter(r=>!model.index.get(r.id).length).length,duplicates:[...labels].filter(x=>x[1]>1),items:options.map(g=>({name:g.name,reading:g.reading,conflict:!!g.conflict,count:counts.get(g.key)}))};
 }
 const expected=data.filter(group);
 assert.ok(expected.length>0);
@@ -49,7 +50,7 @@ assert.ok(expected.length>0);
       const expectedRows=employee.filter(r=>r.companyGroups?.some(g=>g.role==='manufacturer'&&g.id===manufacturer.id));
       assert.ok(parseInt(await page.locator('#count').innerText())>=expectedRows.length);
       assert.equal(await page.locator('.publishername').count(),0);
-      results.push({engine,app,current:employee.length});
+      results.push({engine,app,current:employee.length,...(engine==='chromium'?{makerAudit:makerAudits[app]}:{})});
       await page.close();
       continue;
     }
@@ -62,7 +63,7 @@ assert.ok(expected.length>0);
     const names=await page.locator('#results .publishername').allTextContents();
     const distinct=current.filter(r=>r.maker.trim().normalize('NFKC').toLowerCase()!=='田沢製作所'&&!(r.companyGroups||[]).some(g=>g.role==='manufacturer'&&g.id===group(r).id));
     assert.equal(names.filter(n=>n==='取扱元・発行元：田沢製作所').length,distinct.length);
-    results.push({engine,app,current:count,all:expected.length,labels:distinct.length});
+    results.push({engine,app,current:count,all:expected.length,labels:distinct.length,...(engine==='chromium'?{makerAudit:makerAudits[app]}:{})});
     await page.close();
    }
   }finally{await browser.close();}

@@ -1,7 +1,6 @@
 name: Catalog Pages deployment
 on:
   workflow_dispatch:
-  workflow_call:
 permissions:
   contents: read
   pages: write
@@ -11,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'po-tamura/catalog-search'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -19,9 +18,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Prepare public site only
         run: |
+          python3 -B scripts/release_gate.py
           mkdir -p _site/live _site/dev
           cp index.html _site/
           for app in live dev; do
@@ -29,19 +30,14 @@ jobs:
               cp "$app/$file" "_site/$app/$file"
             done
           done
-          python3 - <<'PY'
-          import json, pathlib
-          def load(app):
-              p=pathlib.Path('_site')/app/'catalogs.js'
-              rows=json.loads(p.read_text().strip().removeprefix('window.CATALOGS=').removesuffix(';'))
-              result={r['id'].replace(chr(92)+'_', '_'):r for r in rows}
-              if not rows or len(result)!=len(rows): raise RuntimeError('Invalid catalog data')
-              return result
-          a,b=load('live'),load('dev')
-          if a!=b: raise RuntimeError('App data mismatch')
-          print('Deploying validated catalog rows:',len(a))
-          PY
       - uses: actions/configure-pages@v5
+        id: pages
+      - name: Confirm Organization Pages destination
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          expected="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          test "${BASE_URL%/}" = "$expected"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

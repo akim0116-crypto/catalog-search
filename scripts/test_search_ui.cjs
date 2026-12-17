@@ -23,9 +23,9 @@ const context={window:{CATALOGS:data,addEventListener(){}},document:{getElementB
 vm.createContext(context);vm.runInContext(script,context);
 const count=n=>assert.equal(el('count').textContent,n+'件 / 登録 3件');
 const query=q=>{el('q').value=q;el('q').oninput()};
-count(2);assert.ok(el('results').children[0].children.some(e=>e.textContent==='取扱元・発行元：啓愛'));query('KEIAI');count(1);el('clear').onclick();count(2);if(app==='dev'){assert.ok(el('maker').children.flatMap(g=>g.children||[g]).some(o=>o.value==='company:ossur'));}else{assert.equal(el('maker').options[1].value,'Össur');}query('ossur 小児');count(1);query('おずーる AFO');count(1);query('啓愛');count(1);query('KAFO');count(1);query('AFO');count(1);
+count(2);assert.ok(el('results').children[0].children.some(e=>e.textContent==='取扱元・発行元：啓愛'));query('KEIAI');count(1);el('clear').onclick();count(2);if(app==='dev'){assert.ok(el('maker').children.flatMap(g=>g.children||[g]).some(o=>o.value==='company:ossur'));}else{assert.equal(el('maker').options[1].value,'company:ossur');}query('ossur 小児');count(1);query('おずーる AFO');count(1);query('啓愛');count(1);query('KAFO');count(1);query('AFO');count(1);
 if(app==='live'){
- el('basicMakerSelect').value='Ottobock';el('basicMakerSelect').onchange();count(0);
+ el('basicMakerSelect').value='unknown:Ottobock';el('basicMakerSelect').onchange();count(0);
  el('clear').onclick();count(2);
  el('cats').value='長下肢装具';el('cats').onchange();count(1);
  query('AFO');count(0);el('clear').onclick();count(2);

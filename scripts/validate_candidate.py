@@ -75,7 +75,7 @@ def audit(directory, old, rows, properties):
     return summary
 
 
-def main(stage_release=False):
+def main(stage_release=False, *, on_verified=None):
     branch = check_context()
     if stage_release and (branch != RC or os.getenv("GITHUB_ACTIONS") or
                           subprocess.check_output(["git", "status", "--porcelain"], cwd=sync.ROOT)):
@@ -109,6 +109,8 @@ def main(stage_release=False):
                     shutil.copyfile(sync.ROOT / app / "catalogs.js", rehearsal / app / "catalogs.js")
                 (rehearsal / "scripts").mkdir()
                 release_gate.stage(rehearsal, rows)
+                if on_verified is not None:
+                    on_verified(rows)
                 if stage_release:
                     release_gate.stage(sync.ROOT, rows)
     print(json.dumps(summary, sort_keys=True))

@@ -81,3 +81,29 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(gate.read(self.root / "live/catalogs.js"), self.old)
         self.assertEqual(gate.read(self.root / "dev/catalogs.js"), self.old)
         self.assertFalse((self.root / "scripts/retired_catalog_ids.json").exists())
+
+    def test_verified_callback_only_after_all_checks(self):
+        settings = dict(audit.REQUIRED, GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="workflow_dispatch",
+                        GITHUB_REF="refs/heads/catalog-release-candidate", CATALOG_CANDIDATE_UI="1")
+        ui = [{"engine": e, "app": a} for e in ("chromium", "webkit") for a in ("live", "dev")]
+        accepted = []
+        with patch.object(audit.os, "getenv", settings.get), patch.object(sync, "ROOT", self.root), \
+                patch.object(sync, "main", return_value=(self.old, self.rows, {})) as fetch, \
+                patch.object(audit, "audit") as review, patch("builtins.print"), \
+                patch.object(audit.subprocess, "run") as browser:
+            review.return_value = {"review_required": 1}
+            self.assertEqual(audit.main(on_verified=accepted.append), 1)
+            browser.assert_not_called()
+            review.return_value = {"review_required": 0}
+            browser.return_value.returncode = 1
+            with self.assertRaises(RuntimeError):
+                audit.main(on_verified=accepted.append)
+            browser.return_value.returncode = 0
+            browser.return_value.stdout = json.dumps(ui)
+            fetch.return_value = (self.old, self.rows[::-1], {})
+            with self.assertRaises(RuntimeError):
+                audit.main(on_verified=accepted.append)
+            self.assertEqual(accepted, [])
+            fetch.return_value = (self.old, self.rows, {})
+            self.assertEqual(audit.main(on_verified=accepted.append), 0)
+            self.assertEqual(accepted, [self.rows])

@@ -2,6 +2,11 @@ name: Catalog development sync
 on:
   workflow_dispatch:
     inputs:
+      promote_sha:
+        description: Reviewed 40-character RC commit for manual data promotion only
+        type: string
+        required: false
+        default: ''
       audit_candidate:
         description: Audit in temporary storage (maintenance or release candidate)
         type: boolean
@@ -18,7 +23,32 @@ concurrency:
   group: catalog-dev-sync
   cancel-in-progress: false
 jobs:
+  reject_invalid_promotion:
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.promote_sha != '' &&
+      (github.repository != 'po-tamura/catalog-search' ||
+       github.ref != 'refs/heads/catalog-release-candidate' ||
+       inputs.promote_sha != github.sha || inputs.apply || inputs.audit_candidate)
+    permissions: {}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: exit 1
+  promote:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'po-tamura/catalog-search' &&
+      github.ref == 'refs/heads/catalog-release-candidate' &&
+      inputs.promote_sha != '' && inputs.promote_sha == github.sha &&
+      !inputs.apply && !inputs.audit_candidate
+    permissions:
+      contents: write
+    uses: ./.github/workflows/catalog-promote.yml
+    with:
+      reviewed_sha: ${{ inputs.promote_sha }}
+    secrets:
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
   validate:
+    if: github.event_name != 'workflow_dispatch' || inputs.promote_sha == ''
     runs-on: ubuntu-24.04
     permissions:
       contents: read

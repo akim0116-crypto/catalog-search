@@ -1,0 +1,63 @@
+name: Promote reviewed catalog data
+on:
+  workflow_call:
+    inputs:
+      reviewed_sha:
+        required: true
+        type: string
+    secrets:
+      NOTION_TOKEN:
+        required: true
+permissions: {}
+jobs:
+  promote:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'po-tamura/catalog-search' &&
+      github.ref == 'refs/heads/catalog-release-candidate' &&
+      inputs.reviewed_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      REVIEWED_SHA: ${{ inputs.reviewed_sha }}
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check reviewed revision and remote tip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/promote_candidate.py start
+      - name: Prepare isolated browser dependencies
+        run: |
+          npm install --prefix "$RUNNER_TEMP/catalog-tools" --ignore-scripts --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/catalog-tools/node_modules/.bin/playwright" install --with-deps chromium webkit
+          echo "NODE_PATH=$RUNNER_TEMP/catalog-tools/node_modules" >> "$GITHUB_ENV"
+      - name: Audit, test both browsers and rehearse in the private checkout
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          SYNC_WRITE: '0'
+          CATALOG_WRITE_MODE: preview
+          CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
+          CATALOG_TITLE_PREVIEW: '1'
+          CATALOG_CANDIDATE_UI: '1'
+        run: |
+          cd "$RUNNER_TEMP/catalog-promotion"
+          python3 -B scripts/promote_candidate.py prepare
+      - name: Test the exact three-file change
+        run: |
+          cd "$RUNNER_TEMP/catalog-promotion"
+          python3 -B scripts/promote_candidate.py test
+      - name: Recheck revision and push only the reviewed branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/catalog-promotion"
+          python3 -B scripts/promote_candidate.py push

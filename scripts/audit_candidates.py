@@ -24,6 +24,9 @@ def load(path):
     return index(json.loads(text.removeprefix("window.CATALOGS=").removesuffix(";")), "id")
 
 
+KNOWN_CATEGORIES = {"継続掲載", "修正必要", "旧版・参考資料", "判断待ち"}
+
+
 def issues(current, review):
     for ident in sorted(current):
         row = review.get(ident)
@@ -31,6 +34,8 @@ def issues(current, review):
             yield ident, "整理区分未確認"
         elif row["整理区分"].strip() == "削除候補":
             yield ident, "削除候補"
+        elif row["整理区分"].strip() not in KNOWN_CATEGORIES:
+            yield ident, "想定外の整理区分"
         if not row or (row.get("公開可否") or "").strip() != "公開可":
             yield ident, "公開可の確認なし"
 

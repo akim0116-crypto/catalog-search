@@ -201,6 +201,8 @@ def main():
         # Emit a deterministic fingerprint of the exact reviewed candidate dataset.
         # No names or other metadata are written to logs or public files.
         print('Candidate SHA256:',candidate_digest(new))
+    if os.getenv('SYNC_WRITE')=='0':
+        return old, new, by_id
     if os.getenv('SYNC_WRITE')=='1':
         verify_candidate(new,os.getenv('CATALOG_APPROVED_SHA256'))
         if mode=='promote' and candidate_digest(preview)!=candidate_digest(new):

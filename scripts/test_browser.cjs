@@ -59,19 +59,20 @@ const data=[row('a','AFO 小児','Össur',['短下肢装具'],['対象：小児'
     await page.reload();
     await page.locator('#clear').click();
     await count(4);
+    assert.deepEqual(await page.locator('#results .publishername').allTextContents(),['取扱元・発行元：田沢製作所']);
     assert.deepEqual(await page.locator('#maker option').evaluateAll(es=>es.map(e=>e.value)),['','company:tazawa','company:tokutake','company:alpha','company:beta']);
     if(!await page.locator('#advanced').evaluate(e=>e.open))await page.locator('#advanced summary').click();
     await page.locator('#maker').selectOption('company:tazawa');await count(2);
     const notes=page.locator('#results .publishername');
-    assert.deepEqual(await notes.allTextContents(),['取扱元：田沢製作所']);
+    assert.deepEqual(await notes.allTextContents(),['取扱元・発行元：田沢製作所']);
     for(const q of ['田沢製作所','タザワ','tazawa','Ｐｕｓｈ','Push 装具']){
       await page.locator('#clear').click();
       await page.locator('#q').fill(q);await count(q==='田沢製作所'?2:1);
-      assert.deepEqual(await notes.allTextContents(),['取扱元：田沢製作所']);
+      assert.deepEqual(await notes.allTextContents(),['取扱元・発行元：田沢製作所']);
     }
     for(const q of ['Alpha','Beta','とくたけさんぎょう']){
       await page.locator('#q').fill(q);await count(1);
-      assert.equal(await notes.count(),0);
+      assert.equal(await notes.count(),q==='Alpha'?1:0);
     }
     await page.locator('#clear').click();
     assert.equal(await page.locator('#maker option[value="company:tokutake"]').count(),1);

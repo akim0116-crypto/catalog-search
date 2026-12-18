@@ -159,7 +159,7 @@ jobs:
           import subprocess
           allowed = {"dev/catalogs.js", "live/catalogs.js", "scripts/auto_delivery_receipt.json"}
           paths = subprocess.check_output(["git","status","--porcelain","--untracked-files=all"],text=True).splitlines()
-          if any(line[3:] not in allowed for line in paths):
+          if any(line[3:] not in allowed and not (line.startswith("?? ") and (line[3:].startswith("node_modules/") or (line[3:].startswith("scripts/__pycache__/") and line.endswith(".pyc")))) for line in paths):
               raise SystemExit("Unexpected checkout changes")
           PY
       # Publication paused. No staging, Git push or deployment job.

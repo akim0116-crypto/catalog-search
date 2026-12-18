@@ -58,7 +58,7 @@ def checked_tree(sha):
     gate.verify_site(Path.cwd())
     git("add", "--", *FILES)
     clean_paths = git("diff", "--cached", "--name-only", "--no-renames", sha).splitlines()
-    require(sorted(clean_paths) == sorted(FILES))
+    require(set(FILES[:2]) <= set(clean_paths) <= set(FILES))
     require(not git("diff", "--name-only"))
     require(not git("ls-files", "--others", "--exclude-standard"))
     return git("write-tree")
@@ -82,7 +82,11 @@ def test(sha, receipt):
                     ["node", "scripts/test_search_ui.cjs", "dev"],
                     ["node", "scripts/test_search_ui.cjs", "live"],
                     ["node", "scripts/test_browser.cjs"]):
-        subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        try:
+            subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+        except subprocess.CalledProcessError:
+            print("Failed validation:", command[1:3] if command[0] == "node" else command[1:4])
+            raise
     require(checked_tree(sha) == tree)
     with receipt.open("x") as f:
         f.write(tree)

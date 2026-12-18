@@ -136,5 +136,7 @@ jobs:
           CATALOG_COMPANY_SEARCH: '1'
           CATALOG_COMPANY_GROUPS: '1'
           CATALOG_TITLE_PREVIEW: '0'
-        run: python3 -B scripts/preview_auto_sync.py
+        run: |
+          python3 -B scripts/test_auto_sync_stage.py
+          python3 -B scripts/preview_auto_sync.py
       # Publication paused. No staging, Git push or deployment job.

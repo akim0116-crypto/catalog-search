@@ -85,5 +85,13 @@ def stage(root, rows):
     verify_site(root)
 
 
+def verify_published_site(root):
+    if (root / "scripts/auto_delivery_receipt.json").exists():
+        from auto_delivery_receipt import verify
+        verify(root)
+    else:
+        verify_site(root)
+
+
 if __name__ == "__main__":
-    verify_site(Path(__file__).resolve().parents[1])
+    verify_published_site(Path(__file__).resolve().parents[1])

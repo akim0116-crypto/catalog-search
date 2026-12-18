@@ -1,0 +1,117 @@
+name: Catalog automatic delivery
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+concurrency:
+  group: catalog-pages
+  cancel-in-progress: false
+jobs:
+  rehearsal:
+    if: github.repository == 'po-tamura/catalog-search' && github.ref == 'refs/heads/catalog-auto-sync'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Regression tests
+        run: python3 -B -m unittest discover -s scripts -p 'test_*.py'
+      - name: Install browsers
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Prepare validated delivery
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          SYNC_WRITE: '0'
+          CATALOG_WRITE_MODE: preview
+          CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
+          CATALOG_TITLE_PREVIEW: '0'
+        run: python3 -B scripts/prepare_auto_delivery.py
+      - name: Verify isolated output and allowed changes
+        run: |
+          PYTHONPATH=scripts python3 -B -c 'from pathlib import Path; from auto_delivery_receipt import verify; verify(Path("."))'
+          python3 -B - <<'PY'
+          import subprocess
+          paths = subprocess.check_output(["git","status","--porcelain","--untracked-files=all"],text=True).splitlines()
+          allowed = {"dev/catalogs.js","live/catalogs.js","scripts/auto_delivery_receipt.json"}
+          if any(line[3:] not in allowed and not (line.startswith("?? ") and (line[3:].startswith("node_modules/") or (line[3:].startswith("scripts/__pycache__/") and line.endswith(".pyc")))) for line in paths):
+              raise SystemExit("Unexpected checkout changes")
+          PY
+
+  publish:
+    if: github.repository == 'po-tamura/catalog-search' && github.ref == 'refs/heads/main' && vars.CATALOG_AUTO_PUBLISH == '1'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Regression tests
+        run: |
+          python3 -B -m unittest discover -s scripts -p 'test_*.py'
+          node scripts/test_companies.cjs
+      - name: Install browsers
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Prepare validated delivery
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          SYNC_WRITE: '0'
+          CATALOG_WRITE_MODE: preview
+          CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
+          CATALOG_TITLE_PREVIEW: '0'
+        run: python3 -B scripts/prepare_auto_delivery.py
+      - name: Verify and save only approved delivery files
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          PYTHONPATH=scripts python3 -B -c 'from pathlib import Path; from auto_delivery_receipt import verify; verify(Path("."))'
+          python3 -B - <<'PY'
+          import subprocess
+          allowed = {"dev/catalogs.js", "live/catalogs.js", "scripts/auto_delivery_receipt.json"}
+          paths = subprocess.check_output(["git","status","--porcelain","--untracked-files=all"],text=True).splitlines()
+          if any(line[3:] not in allowed and not (line.startswith("?? ") and (line[3:].startswith("node_modules/") or (line[3:].startswith("scripts/__pycache__/") and line.endswith(".pyc")))) for line in paths):
+              raise SystemExit("Unexpected checkout changes")
+          PY
+          git add -- dev/catalogs.js live/catalogs.js scripts/auto_delivery_receipt.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update validated catalog delivery'
+            git push origin HEAD:main
+          fi
+      - name: Prepare public site from saved commit
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
+          PYTHONPATH=scripts python3 -B -c 'from pathlib import Path; from auto_delivery_receipt import verify; verify(Path("."))'
+          mkdir -p _site/live _site/dev
+          cp index.html company.js _site/
+          for app in live dev; do
+            for file in index.html catalogs.js manifest.webmanifest icon.svg icon-180.png icon-192.png icon-512.png sw.js; do
+              cp "$app/$file" "_site/$app/$file"
+            done
+          done
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Confirm Pages destination
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: test "${BASE_URL%/}" = "https://po-tamura.github.io/catalog-search"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment

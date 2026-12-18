@@ -10,7 +10,8 @@ const CatalogCompanies = (() => {
   const japanese = s => /[ぁ-ゖ々\p{Script=Han}]/u.test(s);
   function order(g) {
     const reading = key(g.reading), name = key(g.name);
-    const word = japanese(reading) ? reading : name;
+    const kanaDisplay = /^[ぁ-ゖー・･\-]+$/u.test(name);
+    const word = kanaDisplay ? name : japanese(reading) ? reading : name;
     return [japanese(word) ? 0 : 1, word];
   }
   function compare(a,b) {

@@ -4,6 +4,9 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import shutil
+from auto_sync_stage import stage
+from auto_delivery_receipt import write, verify
 
 import sync_catalog_dev as sync
 from validate_candidate import audit
@@ -20,6 +23,18 @@ def main():
             old, rows, props = sync.main()
             summary = audit(Path(tmp), old, rows, props)
             verify_pair(rows, employee(rows))
+        if not summary["review_required"]:
+            rehearsal = Path(tmp) / "rehearsal"
+            for app in ("dev", "live"):
+                (rehearsal / app).mkdir(parents=True)
+                shutil.copyfile(sync.ROOT / app / "catalogs.js", rehearsal / app / "catalogs.js")
+            (rehearsal / "scripts").mkdir()
+            shutil.copyfile(sync.ROOT / "scripts/retired_catalog_ids.json",
+                            rehearsal / "scripts/retired_catalog_ids.json")
+            summary["staged_change"] = stage(rehearsal, rows, summary)
+            write(rehearsal, summary)
+            verify(rehearsal)
+            summary["receipt_verified"] = True
         print(json.dumps(summary, sort_keys=True))
         return int(bool(summary["review_required"]))
 

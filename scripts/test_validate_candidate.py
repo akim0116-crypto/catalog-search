@@ -32,7 +32,7 @@ class CandidateTests(unittest.TestCase):
         for category, expected in [("継続掲載", 0), ("不明", 1), ("削除候補", 1)]:
             p = page("private_id", "公開可")["properties"]
             p["整理区分"]["select"]["name"] = category
-            rows = [{"id": "private_id", "title": "private_title"}]
+            rows = [{"id": "private_id", "status": "最新", "title": "private_title"}]
             paths = []
             def load(path):
                 paths.append(path.parent)
@@ -61,7 +61,7 @@ class CandidateTests(unittest.TestCase):
             p["公開可否"]["select"] = {"name": approval} if approval else None
             p["整理区分"]["select"]["name"] = category
             with self.subTest(name=name, approval=approval, category=category), tempfile.TemporaryDirectory() as tmp:
-                result = audit.audit(Path(tmp), [], [{"id": name}], {name: p})
+                result = audit.audit(Path(tmp), [], [{"id": name, "status": "最新"}], {name: p})
                 self.assertEqual(result["review_required"], expected)
 
     def test_cleanup_on_failure(self):

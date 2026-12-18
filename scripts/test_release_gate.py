@@ -14,7 +14,7 @@ class ReleaseTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.old = [{"id": "id_" + str(i)} for i in range(627)]
+        self.old = [{"status":"最新","id": "id_" + str(i)} for i in range(627)]
         self.rows = self.old[:595]
         for folder in ("scripts", "dev", "live"):
             (self.root / folder).mkdir()
@@ -22,6 +22,10 @@ class ReleaseTests(unittest.TestCase):
             (self.root / app / "catalogs.js").write_text("window.CATALOGS=" + json.dumps(self.old) + ";")
         self.enterContext(patch.object(gate, "BASELINE", sync.candidate_digest(self.old)))
         self.enterContext(patch.object(gate, "SHA256", sync.candidate_digest(self.rows)))
+
+        self.enterContext(patch.object(gate, "APPROVED_DELIVERY", {
+            app: (595, sync.candidate_digest(self.rows)) for app in ("dev", "live")
+        }))
 
     def test_rehearsal_and_ledger(self):
         gate.stage(self.root, self.rows)

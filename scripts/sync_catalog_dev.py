@@ -1,3 +1,4 @@
+from delivery import employee, verify_pair
 import json, os, pathlib, urllib.request, time, re, html
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 PATH=ROOT/'dev/catalogs.js'
@@ -50,16 +51,39 @@ def company_search(p, companies, display_maker=None, include_groups=False):
             if reading and name and name==display_maker: result['makerReading']=safe_company(reading)
     add('brands',re.split(r'[;；]',plain(p,'資料記載ブランド','rich_text')))
     return result
+def confirmed_readings(companies):
+    # Unlinked records can use a confirmed, unambiguous exact display name.
+    # Never infer a pronunciation from an alias, brand or corporate suffix.
+    matches = {}
+    for company in companies.values():
+        if select(company, "名称確認状況") != "確認済み":
+            continue
+        name = plain(company, "検索表示名", "rich_text").strip()
+        if name:
+            reading = plain(company, "読み仮名", "rich_text").strip()
+            matches[name] = None if name in matches else reading
+    return {k: v for k, v in matches.items() if v}
+
+
 def excluded(p):
-    return select(p,'整理区分')=='削除候補'
+    return select(p,'整理区分') in ('削除候補','アーカイブ') or p.get('_archived') is True
+
+
+def page_properties(page):
+    p = page['properties']
+    if page.get('archived') or page.get('in_trash'):
+        return dict(p, _archived=True)
+    return p
+
 def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, preview_titles=False):
+    readings = confirmed_readings(companies or {})
     verified_titles=verified_titles or {}
     retired=dict(retired or {})
     previous={key(r['id']):r for r in old}
     if len(previous)!=len(old) or len(legacy)!=615: raise RuntimeError('Invalid baseline')
     rows={}
     for page in pages:
-        p=page['properties']
+        p=page_properties(page)
         ident=key(plain(p,'DriveファイルID','rich_text'))
         if not ident:
             if select(p,'公開可否')=='公開可': raise RuntimeError('Missing approved ID')
@@ -109,11 +133,15 @@ def build(old,pages,legacy,retired=None,companies=None,verified_titles=None, pre
         status=select(p,'状態')
         if status not in ('最新','旧版','要確認'): raise RuntimeError('Invalid status')
         out['status']=status
+        if select(p,'整理区分')=='旧版・参考資料':
+            out['referenceOnly']=True
         size=p['ファイルサイズ（bytes）']['number']
         if type(size) is not int or size<=0: raise RuntimeError('Invalid size')
         out['size']=size
         if companies is not None:
             out.update(company_search(p,companies,out['maker'],os.getenv('CATALOG_COMPANY_GROUPS')=='1'))
+            if not out['makerReading'] and out['maker'] in readings:
+                out['makerReading'] = safe_company(readings[out['maker']])
         new.append(out)
     return new
 def candidate_digest(rows):
@@ -146,6 +174,9 @@ def select_baseline(dev,live,mode):
         if len(result)!=len(rows): raise RuntimeError('Duplicate baseline ID')
         return result
     d,l=index(dev),index(live)
+    if mode in ('release','preview','promote') and d!=l and employee(dev)==live:
+        verify_pair(dev,live)
+        return dev  # Include historical IDs in coverage and retirement checks.
     if mode in ('preview','promote'): return live
     if mode!='release' or d!=l: raise RuntimeError('App baselines differ; no write')
     return dev
@@ -187,7 +218,7 @@ def main():
     new=build(old,pages,legacy,retired,companies,verified_titles,preview_titles)
     prev={key(r['id']):r for r in old}; nxt={key(r['id']):r for r in new}
     print('Validated approved rows:',len(new),'added:',len(nxt.keys()-prev.keys()),'removed:',len(prev.keys()-nxt.keys()),'changed:',sum(prev.get(k)!=v for k,v in nxt.items()))
-    by_id={key(plain(page['properties'],'DriveファイルID','rich_text')):page['properties'] for page in pages}
+    by_id={key(plain(page['properties'],'DriveファイルID','rich_text')):page_properties(page) for page in pages}
     for ident in sorted(prev.keys()-nxt.keys()):
         p=by_id[ident]
         if not (excluded(p) or select(p,'公開可否')=='公開対象外'): raise RuntimeError('Unexpected removal')
@@ -204,7 +235,9 @@ def main():
     if os.getenv('SYNC_WRITE')=='0':
         return old, new, by_id
     if os.getenv('SYNC_WRITE')=='1':
+        from release_gate import check_delivery
         verify_candidate(new,os.getenv('CATALOG_APPROVED_SHA256'))
+        check_delivery(new, employee(new))
         if mode=='promote' and candidate_digest(preview)!=candidate_digest(new):
             raise RuntimeError('Preview differs from release candidate; no write')
         # Prepare all outputs before replacing any existing file.
@@ -212,7 +245,8 @@ def main():
         # are not a cross-file atomic transaction.
         retired.update({k:prev[k]['id'] for k in prev.keys()-nxt.keys()})
         payload='window.CATALOGS='+json.dumps(new,ensure_ascii=False,separators=(',',':'))+';\n'
-        outputs={PATH:payload, ROOT/'live/catalogs.js':payload,
+        live_payload='window.CATALOGS='+json.dumps(employee(new),ensure_ascii=False,separators=(',',':'))+';\n'
+        outputs={PATH:payload, ROOT/'live/catalogs.js':live_payload,
                  ledger:json.dumps(retired,ensure_ascii=False,sort_keys=True)+'\n'}
         mode=os.getenv('CATALOG_WRITE_MODE','release')
         if mode=='preview':

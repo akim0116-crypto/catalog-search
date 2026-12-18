@@ -59,34 +59,29 @@ jobs:
       - name: Verify local catalog baselines
         run: |
           python3 - <<'PY'
-          import json, pathlib
-          def load(app):
-              return json.loads(pathlib.Path(app, 'catalogs.js').read_text().strip().removeprefix('window.CATALOGS=').removesuffix(';'))
-          dev, live = load('dev'), load('live')
-          for rows in (dev, live):
-              ids = [r['id'].replace(chr(92)+'_', '_') for r in rows]
-              if len(ids) != len(set(ids)):
-                  raise RuntimeError('Duplicate baseline ID')
-          if dev != live:
-              raise RuntimeError('Development and employee baseline differ')
-          print('Common baseline verified:', len(dev))
+          import sys
+          from pathlib import Path
+          sys.path.insert(0, "scripts")
+          from release_gate import verify_baseline
+          verify_baseline(Path("."))
           PY
       - name: Run catalog regression tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Run search UI simulation
         run: |
+          node scripts/test_companies.cjs
           node scripts/test_search_ui.cjs dev
           node scripts/test_search_ui.cjs live
       - name: Install browser test dependencies
-        if: (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate')
+        if: (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate' || github.ref == 'refs/heads/catalog-final-usability')
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium webkit
       - name: Run isolated browser tests
-        if: (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate')
+        if: (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate' || github.ref == 'refs/heads/catalog-final-usability')
         run: node scripts/test_browser.cjs
       - name: Audit candidate in temporary storage
-        if: inputs.audit_candidate && github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate')
+        if: inputs.audit_candidate && github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate' || github.ref == 'refs/heads/catalog-final-usability')
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
@@ -113,7 +108,7 @@ jobs:
           python3 -m py_compile scripts/sync_catalog_dev.py
           python3 scripts/sync_catalog_dev.py
       - name: Validate company master integration (read only)
-        if: inputs.audit_candidate != true && (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate')
+        if: inputs.audit_candidate != true && (github.ref == 'refs/heads/catalog-maintenance-v2' || github.ref == 'refs/heads/catalog-release-candidate' || github.ref == 'refs/heads/catalog-final-usability')
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}

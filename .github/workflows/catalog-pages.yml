@@ -24,9 +24,9 @@ jobs:
         run: |
           python3 -B scripts/release_gate.py
           mkdir -p _site/live _site/dev
-          cp index.html _site/
+          cp index.html company.js _site/
           for app in live dev; do
-            for file in index.html catalogs.js manifest.webmanifest icon.svg sw.js; do
+            for file in index.html catalogs.js manifest.webmanifest icon.svg icon-180.png icon-192.png icon-512.png sw.js; do
               cp "$app/$file" "_site/$app/$file"
             done
           done

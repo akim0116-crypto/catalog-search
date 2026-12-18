@@ -24,7 +24,10 @@ def read(path):
 
 
 # Set only after separate human approval of BOTH projected files.
-APPROVED_DELIVERY = None
+APPROVED_DELIVERY = {
+    "dev": (595, "5ed16edfcfffca7c871f4118ee43f5d1b575894e4da30dbce2e134617080404e"),
+    "live": (457, "c50929b7c62769dc47988d684f6a326bd0139ba5e4c848376b0ecb9416468289"),
+}
 
 
 def check_delivery(dev, live):

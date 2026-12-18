@@ -48,7 +48,7 @@ jobs:
     secrets:
       NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
   validate:
-    if: github.event_name != 'workflow_dispatch' || inputs.promote_sha == ''
+    if: (github.event_name != 'schedule' || vars.CATALOG_AUTO_PUBLISH != '1') && (github.event_name != 'workflow_dispatch' || inputs.promote_sha == '')
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -62,8 +62,9 @@ jobs:
           import sys
           from pathlib import Path
           sys.path.insert(0, "scripts")
-          from release_gate import verify_baseline
-          verify_baseline(Path("."))
+          import os
+          from release_gate import verify_baseline, verify_published_site
+          (verify_published_site if os.getenv("GITHUB_REF") == "refs/heads/main" else verify_baseline)(Path("."))
           PY
       - name: Run catalog regression tests
         run: python3 -m unittest discover -s scripts -p 'test_*.py'

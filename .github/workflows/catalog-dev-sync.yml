@@ -125,4 +125,16 @@ jobs:
           python3 scripts/backfill_catalog_distributors.py
           python3 scripts/backfill_catalog_manufacturers.py
           python3 scripts/sync_catalog_dev.py
+      - name: Rehearse automatic sync without writes
+        if: github.ref == 'refs/heads/catalog-auto-sync' && github.event_name == 'workflow_dispatch' && !inputs.apply && !inputs.audit_candidate
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          SYNC_WRITE: '0'
+          CATALOG_WRITE_MODE: preview
+          CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
+          CATALOG_TITLE_PREVIEW: '0'
+        run: python3 -B scripts/preview_auto_sync.py
       # Publication paused. No staging, Git push or deployment job.

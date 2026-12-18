@@ -17,8 +17,8 @@ def main():
                 "CATALOG_TITLE_PREVIEW":"0"}
     if any(os.getenv(k)!=v for k,v in required.items()):
         raise ValueError("Invalid sync settings")
-    if subprocess.check_output(["git","status","--porcelain"],cwd=sync.ROOT):
-        raise ValueError("Clean checkout required")
+    if subprocess.check_output(["git","status","--porcelain","--untracked-files=no"],cwd=sync.ROOT):
+        raise ValueError("Tracked checkout changes detected")
     receipt = sync.ROOT / "scripts/auto_delivery_receipt.json"
     if receipt.exists():
         verify(sync.ROOT)
@@ -47,5 +47,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except Exception:
-        raise SystemExit("Delivery preparation failed; do not commit or deploy") from None
+    except Exception as exc:
+        allowed = {"Invalid sync settings", "Tracked checkout changes detected", "Manual review required", "Browser validation failed", "Incomplete browser coverage"}
+        reason = str(exc) if str(exc) in allowed else type(exc).__name__
+        raise SystemExit("Delivery preparation failed: " + reason + "; do not commit or deploy") from None

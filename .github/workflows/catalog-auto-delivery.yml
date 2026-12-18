@@ -1,0 +1,43 @@
+name: Catalog automatic delivery rehearsal
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: catalog-auto-delivery
+  cancel-in-progress: false
+jobs:
+  rehearsal:
+    if: github.repository == 'po-tamura/catalog-search' && github.ref == 'refs/heads/catalog-auto-sync'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Regression tests
+        run: python3 -B -m unittest discover -s scripts -p 'test_*.py'
+      - name: Install browsers
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Prepare validated delivery
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          SYNC_WRITE: '0'
+          CATALOG_WRITE_MODE: preview
+          CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
+          CATALOG_TITLE_PREVIEW: '0'
+        run: python3 -B scripts/prepare_auto_delivery.py
+      - name: Verify isolated output and allowed changes
+        run: |
+          PYTHONPATH=scripts python3 -B -c 'from pathlib import Path; from auto_delivery_receipt import verify; verify(Path("."))'
+          python3 -B - <<'PY'
+          import subprocess
+          paths = subprocess.check_output(["git","status","--porcelain","--untracked-files=all"],text=True).splitlines()
+          allowed = {"dev/catalogs.js","live/catalogs.js","scripts/auto_delivery_receipt.json"}
+          if any(line[3:] not in allowed for line in paths):
+              raise SystemExit("Unexpected checkout changes")
+          PY

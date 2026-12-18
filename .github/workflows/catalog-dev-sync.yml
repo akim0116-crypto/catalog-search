@@ -139,4 +139,27 @@ jobs:
         run: |
           python3 -B scripts/test_auto_sync_stage.py
           python3 -B scripts/preview_auto_sync.py
+      - name: Rehearse complete delivery in disposable checkout
+        if: github.repository == 'po-tamura/catalog-search' && github.ref == 'refs/heads/catalog-auto-sync' && github.event_name == 'workflow_dispatch' && !inputs.apply && !inputs.audit_candidate
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATA_SOURCE_ID: ${{ vars.NOTION_DATA_SOURCE_ID }}
+          NOTION_COMPANY_DATA_SOURCE_ID: ${{ vars.NOTION_COMPANY_DATA_SOURCE_ID }}
+          SYNC_WRITE: '0'
+          CATALOG_WRITE_MODE: preview
+          CATALOG_COMPANY_SEARCH: '1'
+          CATALOG_COMPANY_GROUPS: '1'
+          CATALOG_TITLE_PREVIEW: '0'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+          python3 -B scripts/prepare_auto_delivery.py
+          PYTHONPATH=scripts python3 -B -c 'from pathlib import Path; from auto_delivery_receipt import verify; verify(Path("."))'
+          python3 -B - <<'PY'
+          import subprocess
+          allowed = {"dev/catalogs.js", "live/catalogs.js", "scripts/auto_delivery_receipt.json"}
+          paths = subprocess.check_output(["git","status","--porcelain","--untracked-files=all"],text=True).splitlines()
+          if any(line[3:] not in allowed for line in paths):
+              raise SystemExit("Unexpected checkout changes")
+          PY
       # Publication paused. No staging, Git push or deployment job.

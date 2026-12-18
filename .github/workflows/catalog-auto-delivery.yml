@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: catalog-auto-delivery
+  group: catalog-pages
   cancel-in-progress: false
 jobs:
   rehearsal:
@@ -75,6 +75,7 @@ jobs:
         run: python3 -B scripts/prepare_auto_delivery.py
       - name: Verify and save only approved delivery files
         run: |
+          test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
           PYTHONPATH=scripts python3 -B -c 'from pathlib import Path; from auto_delivery_receipt import verify; verify(Path("."))'
           git add -- dev/catalogs.js live/catalogs.js scripts/auto_delivery_receipt.json
           if ! git diff --cached --quiet; then
